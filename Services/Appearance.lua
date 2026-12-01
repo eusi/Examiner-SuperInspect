@@ -11,6 +11,7 @@ local A, C = {}, ns.Compat
 ns.Appearance = A
 A.palettes = {
     modern = { background = {0.094, 0.094, 0.094, 1}, panel = {0.14, 0.14, 0.14, 1},
+        header = {0.08, 0.08, 0.08, 1},
         frameEdge = {0.16, 0.16, 0.16, 1},
         edge = {0.27, 0.27, 0.27, 1}, accent = {0.6, 0.6, 0.6, 1}, label = {0.9, 0.9, 0.9, 1} },
     forever = { background = {0.075, 0.075, 0.075, 1}, panel = {0.13, 0.13, 0.13, 1},
@@ -411,6 +412,11 @@ local function CreateWindowSkin(ex)
     skin.headerFill:SetPoint("TOPLEFT", skin.bounds, "TOPLEFT", 62, -25)
     skin.headerFill:SetPoint("BOTTOMRIGHT", skin.bounds, "TOPRIGHT", -1, -64)
     skin.headerFill:Hide()
+    skin.headerStreaks = ex:CreateTexture(nil, "BACKGROUND", nil, -6)
+    skin.headerStreaks:SetPoint("TOPLEFT", skin.bounds, "TOPLEFT", 6, -21)
+    skin.headerStreaks:SetPoint("TOPRIGHT", skin.bounds, "TOPRIGHT", -2, -21)
+    skin.headerStreaks:SetHeight(43)
+    skin.headerStreaks:Hide()
     for index, edge in ipairs(skin.edges) do
         edge:ClearAllPoints()
         if index <= 2 then
@@ -459,7 +465,7 @@ function A.Apply()
     ex.styleSkin.band:SetShown(palette ~= nil)
     if palette then
         ex.styleSkin.fill:SetColorTexture(unpack(palette.background))
-        ex.styleSkin.band:SetColorTexture(unpack(palette.panel))
+        ex.styleSkin.band:SetColorTexture(unpack(palette.header or palette.panel))
     end
     local forever = A.TexturedStyle()
     local dark = ex.cfg.style == "dark"
@@ -469,6 +475,7 @@ function A.Apply()
     ex.styleSkin.band:SetPoint("TOPLEFT", ex.styleSkin.bounds, "TOPLEFT", forever and 62 or 1, -1)
     ex.styleSkin.band:SetPoint("TOPRIGHT", ex.styleSkin.bounds, "TOPRIGHT", -1, -1)
     ex.styleSkin.headerFill:Hide()
+    ex.styleSkin.headerStreaks:Hide()
     ex.styleSkin.fill:SetHorizTile(forever)
     ex.styleSkin.fill:SetVertTile(forever)
     ex.styleSkin.fill:SetTexCoord(0,1,0,1)
@@ -490,6 +497,14 @@ function A.Apply()
     else
         ex.styleSkin.fill:SetPoint("TOPLEFT", ex.styleSkin.bounds, "TOPLEFT")
         ex.styleSkin.fill:SetVertexColor(1,1,1,1)
+    end
+    -- Match the native portrait frame's info strip; keep the existing fill if unavailable.
+    if ex.cfg.style == "forever" and not ns.ClassicArt
+        and ns.FrameArt.Atlas("_UI-Frame-TopTileStreaks") then
+        ex.styleSkin.headerStreaks:SetAtlas("_UI-Frame-TopTileStreaks", false)
+        ex.styleSkin.headerStreaks:SetHorizTile(true)
+        ex.styleSkin.headerStreaks:SetVertTile(false)
+        ex.styleSkin.headerStreaks:Show()
     end
     ex.styleSkin.metal = ns.FrameArt.MetalFrame(ex, ex.styleSkin.bounds, ex.styleSkin.metal, forever)
     -- Align the native close-button chrome with the replacement metal corner.

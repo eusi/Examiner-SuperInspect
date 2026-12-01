@@ -435,7 +435,9 @@ function ex:RefreshModuleButtons()
                 button:SetPoint("TOPLEFT", self, "TOPRIGHT", -35, -78 - (count - 1) * (iconButtonHeight + iconGap))
             elseif iconsBottom then
                 local totalWidth = navigationCount * (iconWidth + iconGap) - iconGap
-                button:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 21 + (self.model:GetWidth() - totalWidth) / 2 + (count - 1) * (iconWidth + iconGap), self.cfg.style == "classic" and 4 or 2)
+                local dockY = self.cfg.style == "classic" and 4 or 2
+                if ExaminerNS.ClassicArt and not compactIcons then dockY = dockY + 4 end
+                button:SetPoint("TOPLEFT", self, "BOTTOMLEFT", 21 + (self.model:GetWidth() - totalWidth) / 2 + (count - 1) * (iconWidth + iconGap), dockY)
             elseif count == 1 then
                 button:SetPoint("BOTTOMLEFT", 24, 13)
             else

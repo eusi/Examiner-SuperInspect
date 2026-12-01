@@ -149,6 +149,7 @@ local StatEntryOrder = {
         "ARMOR",
         "DEFENSE",
         "DODGE",
+        "DODGERATING",
         "PARRY",
         "BLOCK",
         "BLOCKVALUE",

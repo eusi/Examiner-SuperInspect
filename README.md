@@ -13,7 +13,7 @@ Originally developed by Aezay and maintained by the community, Examiner has been
 - **Gear & Stats:** GearScore, improved stats and a new gear list.
 - **Talents & PvP:** Improved talent trees and PvP information.
 - **Player Cache:** Search, filtering and sorting.
-- **Integrations:** Titan Panel, Bazooka, minimap and WoW's addon list.
+- **Integrations to Inspect:** Minimap, Titan Panel, Bazooka and WoW's addon list.
 - **Further Improvements:** Gamepad support and faster & smoother inspections.
 
 [*Full Changelog*](https://github.com/eusi/Examiner-SuperInspect/blob/master/CHANGELOG.md)
@@ -91,6 +91,13 @@ Features depend on the client and available inspect data.
 ## Support
 
 Report bugs or suggest features in [GitHub Issues](https://github.com/eusi/Examiner-SuperInspect/issues).
+
+## Ideas for future improvements
+
+- **New infight awareness:** Identify which inspection features become unavailable in combat and show an indicator explaining the restrictions.
+- **Cleaner addon structure:** One shared TOC for all supported clients instead of multiple ones.
+- **Forever Dual Spec:** Show both talent specs once Blizzard provides the required API, finally.
+- **Mouseover pre-inspection:** Fetch data on mouseover for faster inspections. The trade-off is more background work and cache space...
 
 ## History & Credits
 

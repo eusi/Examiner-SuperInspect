@@ -32,6 +32,7 @@ local NUM_BUTTONS = 10
 local BUTTON_HEIGHT = (240 / NUM_BUTTONS)
 local activeCacheList = {}
 local buttons = {}
+local UpdateShownItems
 mod.nameSearch = ""
 
 -- EXPOSE THESE TABLES
@@ -99,6 +100,7 @@ end
 -- Stop pending cached-player work when inspection closes.
 function mod:OnInspectHidden()
     wipe(activeCacheList)
+    self.selectedEntry = nil
 end
 
 
@@ -296,15 +298,12 @@ local function CacheEntry_OnClick(self, button)
                 )
             )
         else
-            -- GO TO PREVIOUS PAGE
-
-            if not IsShiftKeyDown() then
-                cfg.activePage = cfg.prevPage
-                mod.page:Hide()
-            end
             PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) -- "igMainMenuOptionCheckBoxOn"
-            ex:ClearInspect()
-            ex:LoadPlayerFromCache(self.entryName)
+            local entryName = self.entryName
+            if ex:LoadPlayerFromCache(entryName) then
+                mod.selectedEntry = entryName
+                UpdateShownItems(mod.scroll)
+            end
         end
     elseif (button == "RightButton") and (IsShiftKeyDown()) then
         cache[self.entryName] = nil
@@ -364,7 +363,7 @@ local function CacheListSortFunc(a, b)
 end
 
 -- Update the visible cached-player rows for the current scroll offset.
-local function UpdateShownItems(self)
+UpdateShownItems = function(self)
     buttons[1]:SetWidth(#activeCacheList > #buttons and 200 or 216)
     FauxScrollFrame_Update(self, #activeCacheList, #buttons, BUTTON_HEIGHT)
     local gttOwner = GameTooltip:GetOwner()
@@ -378,6 +377,7 @@ local function UpdateShownItems(self)
             local color = CLASS_COLORS[entry.classFixed] or { r = 1, g = 1, b = 1 }
 
             button.entryName = entryName
+            button.selection:SetShown(entryName == mod.selectedEntry)
             button.name:SetFormattedText(
                 "|cffffffff%s|r %s%s",
                 (entry.level ~= -1 and entry.level or "??"),
@@ -600,6 +600,10 @@ for i = 1, NUM_BUTTONS do
     btn:SetSize(200, BUTTON_HEIGHT)
     btn:RegisterForClicks("LeftButtonDown", "RightButtonDown")
     btn:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+    btn.selection = btn:CreateTexture(nil, "BACKGROUND")
+    btn.selection:SetAllPoints(btn)
+    btn.selection:SetColorTexture(1, 0.82, 0, 0.18)
+    btn.selection:Hide()
     btn.id = i
 
     if i == 1 then

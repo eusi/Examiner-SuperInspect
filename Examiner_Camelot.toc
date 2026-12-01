@@ -1,5 +1,5 @@
 ## Interface: 16001
-## Version: 1.14.0
+## Version: 1.15.0
 ## Title: Examiner
 ## IconTexture: Interface\AddOns\Examiner\Textures\ExaminerLogo.tga
 ## Author: Aezay (Earthen Ring EU), sAks
