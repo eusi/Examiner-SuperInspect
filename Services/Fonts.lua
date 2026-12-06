@@ -30,7 +30,7 @@ local nativeChoices = F.choices
 --                                       SharedMedia Integration                                      --
 --------------------------------------------------------------------------------------------------------
 
--- Connect once when another addon provides the optional library.
+-- Connect once to the bundled or already loaded shared library.
 function F.ConnectSharedMedia()
     local media = LibStub("LibSharedMedia-3.0", true)
     if not media or type(media.List) ~= "function" or type(media.Fetch) ~= "function" then

@@ -1,6 +1,6 @@
 ## Interface: 11509
-## Version: 1.15.0
-## Title: Examiner
+## Version: 2.0.0
+## Title: Examiner Enhanced
 ## IconTexture: Interface\AddOns\Examiner\Textures\ExaminerLogo.tga
 ## Author: Aezay (Earthen Ring EU), sAks
 ## Notes: Advanced character inspection window replacing the basic default.

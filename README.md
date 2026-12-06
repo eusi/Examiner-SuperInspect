@@ -1,15 +1,15 @@
-# Examiner
+# Examiner Enhanced
 > **An Advanced Inspection Addon**
 
 With Examiner, you can inspect other players' gear, stats, item level/GearScore, talents, PvP details, achievements, guild information, professions, glyphs and runes in one convenient window. Mouseover shortcuts, gear comparisons and a searchable inspection cache make inspecting players quick and comfortable.
 
-Originally developed by Aezay and maintained by the community, Examiner has been extensively enhanced by me (sAks) since 2024.
+Examiner Enhanced builds on Aezay's Examiner, extensively enhanced by sAks since 2024.
 
-**Major Enhancements Since 2024:**
+**Examiner Enhanced - Major Enhancements Since Examiner 2024:**
 
 - **UI Overhaul:** New themes, scaling and customization.
 - **Compatibility:** Supports all WoW versions, incl. Retail, Forever, Classic.
-- **New Features:** Professions, Player Actions, Achievements, SoD Runes and Glyphs.
+- **New Features:** Professions, Player Actions, Achievements, Role Indicators, SoD Runes and Glyphs.
 - **Gear & Stats:** GearScore, improved stats and a new gear list.
 - **Talents & PvP:** Improved talent trees and PvP information.
 - **Player Cache:** Search, filtering and sorting.
@@ -30,7 +30,7 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 
 ![Examiner screenshots](https://github.com/user-attachments/assets/ce5fcfd7-b708-41de-8b65-bfaf9b6ae6fb)
 
-**Supported versions:** Retail, Forever, Classic Era, Hardcore, Season of Discovery, TBC Classic, and Mists of Pandaria Classic.
+**Supported clients:** Retail, Forever, Classic Era (incl. Hardcore and Season of Discovery), TBC Anniversary, and Mists of Pandaria Classic.
 
 ## Features
 
@@ -39,7 +39,7 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 - **Inspect keybindings:** Inspect mouseover, your target, and yourself.
 - **Talents:** Interactive trees and spell tooltips. Retail/Forever build exports and Wowhead links.
 - **PvP:** Honor, kills, ranks, arena/rated records, and rank progress.
-- **Player cache:** Save inspections for later; search, filter, and sort saved players.
+- **Player cache:** Save inspections for later. Search, filter, and sort saved players.
 - **Guilds:** Guild details and crests where available.
 - **Achievements:** Completion dates, points, and rewards (Retail/Mists).
 - **Professions:** Shows profession skill levels (Forever).
@@ -64,16 +64,16 @@ Features depend on the client and available inspect data.
 
 ## Controls
 
-- **Gear comparison:** Shift-left-click **Stats** to mark a reference; Shift-right-click to clear it.
+- **Gear comparison:** Shift-left-click **Stats** to mark a reference, Shift-right-click to clear it.
 - **Cache search:** In **More > Cached Players**, click the search icon to filter by name.
 - **Cache filters:** In **More > Cached Players**, right-click **More** and choose **Set Filter...**. Examples: `1-79`, `class:deathknight`, `class:hunter guild:awesome`.
-- **Model:** Left-drag to rotate, right-drag to move, scroll to zoom. Ctrl-left-click changes the background; Ctrl-right-click toggles it.
+- **Model:** Left-drag to rotate, right-drag to move, scroll to zoom. Ctrl-left-click changes the background, Ctrl-right-click toggles it.
 - **Gear List:** It is disabled by default. Enable it under **More > Modules**.
 - **Style / menu:** Choose these independently under **More > Settings**.
 - **Player actions:** Show or hide under **More > Settings > Show Player Actions**.
 - **Titan Panel / Bazooka:** Enable Examiner in your bar.
-- **Minimap:** Enable under **More > Settings**; drag to move.
-- **Launcher (bar, minimap or addon list):** Left-click to inspect your target (or yourself); click again to close. Right-click for Settings.
+- **Minimap:** Enable under **More > Settings**, drag to move.
+- **Launcher (bar, minimap or addon list):** Left-click to inspect your target (or yourself), click again to close. Right-click for Settings.
 
 ## Commands
 
@@ -84,7 +84,7 @@ Features depend on the client and available inspect data.
 | `/ex inspect [unit]` or `/ins [unit]` | Inspect `target`, `player`, `focus`, `party3`, etc. Defaults to your target, or yourself without a target. |
 | `/ex si <itemLink>` | Print an item's gear stats. |
 | `/ex compare <itemLink1> <itemLink2>` | Print item stat differences. |
-| `/ex scale <value>` | Window scale: `0.75`–`1.50`; default `1.00`. |
+| `/ex scale <value>` | Window scale: `0.75`–`1.50`, default `1.00`. |
 | `/ex reset` | Center the window when **Make Examiner Movable** is enabled in Settings. |
 | `/ex clearcache` | Delete all cached inspection data. |
 
@@ -129,5 +129,5 @@ I took over and rebuilt Aezay's original Examiner from taxidriveer in 2024, foll
 - vanillalad for Details talents implementation and AQ enchant (enUS).
 - All the people using Examiner!
 
-Cheers,
+Cheers,<br>
 sAks/eusi

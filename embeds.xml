@@ -2,5 +2,7 @@
 ..\FrameXML\UI.xsd">
 
 <Include file="Libs\LibFroznFunctions-1.0\lib.xml"/>
+<Script file="Libs\CallbackHandler-1.0.lua"/>
+<Script file="Libs\LibSharedMedia-3.0.lua"/>
 
 </Ui>
