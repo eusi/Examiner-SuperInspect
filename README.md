@@ -1,4 +1,4 @@
-# Examiner Enhanced
+# <img width="64" height="64" alt="logo_small" src="https://github.com/user-attachments/assets/ddf1ccf2-0d7c-4217-ad96-797de2569bd0" /> Examiner Enhanced
 > **An Advanced Inspection Addon**
 
 With Examiner, you can inspect other players' gear, stats, item level/GearScore, talents, PvP details, achievements, guild information, professions, glyphs and runes in one convenient window. Mouseover shortcuts, gear comparisons and a searchable inspection cache make inspecting players quick and comfortable.
