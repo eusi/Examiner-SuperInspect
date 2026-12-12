@@ -16,6 +16,8 @@ if ns.blocked or ns.Compat.hasLegacyHonor then
 end
 local ex, C = ns.ex, ns.Compat
 local L, P = ns.L, ns.PvP
+local ratedPvP = P.Allows("arena2")
+local foreverRowPadding = 4
 
 
 --------------------------------------------------------------------------------------------------------
@@ -29,84 +31,25 @@ mod.toggleHelp = L["Enable/disable the PvP module, which shows details such as h
 mod.cacheHelp = L["Saves honor and PvP ratings for later viewing. Requires Core Caching."]
 mod:CreatePage(true, PLAYER_V_PLAYER)
 mod:HasButton(true)
-local scroll = CreateFrame("ScrollFrame", "ExaminerPvPScroll", mod.page, "UIPanelScrollFrameTemplate")
-local content = CreateFrame("Frame", nil, scroll)
-content:SetSize(272, 1)
-scroll:SetScrollChild(content)
-local scrollbar = scroll.ScrollBar or _G[scroll:GetName() .. "ScrollBar"]
-local scrollUp = scrollbar.ScrollUpButton or _G[scrollbar:GetName() .. "ScrollUpButton"]
-local scrollDown = scrollbar.ScrollDownButton or _G[scrollbar:GetName() .. "ScrollDownButton"]
-scrollbar.scrollStep = 32
-mod.scroll, mod.content, mod.scrollbar = scroll, content, scrollbar
-mod.contentTop = 44
-mod.contentBottom = C.isRetail and 8 or 36
-
-
---------------------------------------------------------------------------------------------------------
---                                            Scroll Logic                                            --
---------------------------------------------------------------------------------------------------------
-
--- Clamp the PvP scroll position and synchronize its controls.
-function mod:ScrollTo(value)
-    local offset = math.max(0, math.min(self.maxScroll or 0, value))
-    if scroll:GetVerticalScroll() ~= offset then
-        scroll:SetVerticalScroll(offset)
-    end
-    if scrollbar:GetValue() ~= offset then
-        scrollbar:SetValue(offset)
-    end
-    if scrollUp then
-        scrollUp:SetEnabled(offset > 0.005)
-    end
-    if scrollDown then
-        scrollDown:SetEnabled((self.maxScroll or 0) - offset > 0.005)
+local content = P.CreateScroll(mod, C.isRetail and 8 or 36)
+local scroll, scrollbar = mod.scroll, mod.scrollbar
+function mod:OnLayoutChanged()
+    if self.displayData then
+        self:Draw(self.displayData)
+    else
+        self:LayoutScroll()
     end
 end
 
--- Show scrolling controls only when PvP content overflows.
-function mod:RefreshScroll()
-    self.maxScroll = math.max(0, content:GetHeight() - scroll:GetHeight())
-    scrollbar:SetMinMaxValues(0, self.maxScroll)
-    scrollbar:SetShown(self.maxScroll > 0)
-    self:ScrollTo(scroll:GetVerticalScroll())
+function mod:OnConfigChanged(option)
+    if option == "font" then ns.Fonts.Refresh(self.page) end
+    if option == "font" or option == "style" then self:OnLayoutChanged() end
 end
 
--- Fit the PvP viewport to the available content height.
-function mod:LayoutScroll()
-    scroll:ClearAllPoints()
-    scroll:SetPoint("TOPLEFT", 16, -self.contentTop)
-    scroll:SetSize(
-        math.max(1, self.page:GetWidth() - 48),
-        math.max(1, self.page:GetHeight() - self.contentTop - self.contentBottom)
-    )
-    content:SetWidth(scroll:GetWidth())
-    self:RefreshScroll()
-end
-mod.OnLayoutChanged = mod.LayoutScroll
-
--- Synchronize the displayed value with the control.
-scrollbar:SetScript("OnValueChanged", function(_, value)
-    mod:ScrollTo(value)
-end)
-
--- Recalculate the scrollbar after the content height changes.
-scroll:SetScript("OnScrollRangeChanged", function()
-    mod:RefreshScroll()
-end)
-scroll:EnableMouseWheel(true)
--- Scroll the current content within its available range.
-scroll:SetScript("OnMouseWheel", function(_, delta)
-    mod:ScrollTo(scroll:GetVerticalScroll() - delta * 32)
-end)
-
--- Fit the content to its resized viewport.
-mod.page:SetScript("OnSizeChanged", function()
-    mod:LayoutScroll()
-end)
-mod:LayoutScroll()
+mod.page:SetScript("OnSizeChanged", function() mod:OnLayoutChanged() end)
 local rankIcon = CreateFrame("Frame", nil, mod.page)
 mod.rankIcon = rankIcon
-rankIcon:SetPoint("TOPLEFT", 12, -12)
+rankIcon:SetPoint("TOPLEFT", C.isForever and 4 or 12, -12)
 rankIcon:SetSize(22, 22)
 rankIcon:EnableMouse(true)
 rankIcon.texture = rankIcon:CreateTexture(nil, "ARTWORK")
@@ -132,13 +75,10 @@ local fields = {
     { "arena5", "5v5 rating" },
     { "rankProgress", "Rank progress (%)" },
     { "honorCurrent", "Rank points" },
-    { "todayHK", "Today's honorable kills" },
-    { "todayHonor", "Today's honor" },
-    { "yesterdayHK", "Yesterday's honorable kills" },
-    { "yesterdayHonor", "Yesterday's honor" },
-    { "weeklyRankCap", "Rank point cap" },
-    { "weeklyRankCapIncrease", "Cap increase this week" },
+    { "todayHK", "Today" },
+    { "totalRankPoints", "Total rank progress" },
 }
+local fieldOrder = { 1, 2, 3, 4, 8, 5, 6, 7 }
 local rows = {}
 mod.rows = rows
 for i = 1, #fields do
@@ -148,25 +88,27 @@ for i = 1, #fields do
     row.label:SetPoint("TOPLEFT")
     row.label:SetPoint("TOPRIGHT", -64, 0)
     row.label:SetJustifyH("LEFT")
+    row.label:SetNonSpaceWrap(true)
     row.label:SetTextColor(0.65, 0.8, 1)
     row.value = ns.Fonts.Create(row, nil, "ARTWORK", "GameFontHighlightSmall")
     row.value:SetPoint("TOPRIGHT")
     row.value:SetWidth(60)
     row.value:SetJustifyH("RIGHT")
+    row.value:SetNonSpaceWrap(true)
     row.record = ns.Fonts.Create(row, nil, "ARTWORK", "GameFontHighlightSmall")
     row.record:SetPoint("TOPLEFT", 4, -16)
     row.record:SetPoint("TOPRIGHT", 0, -16)
     row.record:SetJustifyH("LEFT")
+    row.record:SetNonSpaceWrap(true)
     if C.isMists then row.record:SetSpacing(4) end
     row.record:SetTextColor(0.8, 0.8, 0.8)
+    row:Hide()
     rows[i] = row
 end
 local progress
 if C.isForever then
-    progress = ns.ProgressBars.Create(rows[9])
+    progress = ns.ProgressBars.Create(rows[9], true)
     mod.rankProgressBar = progress
-    progress:SetPoint("TOPLEFT", 0, -17)
-    progress:SetPoint("TOPRIGHT", 0, -17)
     progress:Hide()
 end
 local honor = ns.Fonts.Create(content, nil, "ARTWORK", "GameFontNormalSmall")
@@ -191,12 +133,40 @@ rankNumber:SetPoint("TOPRIGHT", -12, -42)
 rankNumber:SetJustifyH("LEFT")
 rankTitle:SetWordWrap(false)
 rankNumber:SetWordWrap(false)
+local season, rankPoints, nextRank, goal
 if C.isForever then
     rankIcon:SetSize(56, 56)
     rankTitle:ClearAllPoints()
     rankTitle:SetPoint("TOPLEFT", 80, -20)
     rankTitle:SetPoint("TOPRIGHT", -12, -20)
     rankTitle:SetFontObject(GameFontNormal)
+    rankTitle:SetTextColor(1, 0.82, 0)
+    rankTitle:SetWordWrap(true)
+    rankTitle:SetNonSpaceWrap(true)
+    rankNumber:SetTextColor(1, 0.87, 0.56)
+    honor:SetText(L["Honorable kills"])
+    honor:SetTextColor(1, 0.87, 0.56)
+    season = ns.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontHighlightSmall")
+    mod.seasonLabel = season
+    season:SetJustifyH("RIGHT")
+    season:SetWordWrap(true)
+    season:SetNonSpaceWrap(true)
+    season:SetTextColor(1, 1, 1)
+    season:Hide()
+    rankPoints = ns.Fonts.Create(content, nil, "ARTWORK", "GameFontNormalSmall")
+    rankPoints:SetText(L["Rank points"])
+    rankPoints:SetTextColor(1, 0.87, 0.56)
+    nextRank = ns.Fonts.Create(rows[9], nil, "ARTWORK", "GameFontHighlightSmall")
+    mod.nextRankLabel = nextRank
+    nextRank:SetJustifyH("RIGHT")
+    nextRank:SetNonSpaceWrap(true)
+    nextRank:SetTextColor(1, 0.87, 0.56)
+    goal = progress:CreateTexture(nil, "OVERLAY")
+    mod.rankGoal = goal
+    goal:SetPoint("TOPRIGHT")
+    goal:SetPoint("BOTTOMRIGHT")
+    goal:SetWidth(4)
+    goal:SetColorTexture(1, 0.87, 0.56, 1)
 end
 
 -- DATA ADAPTERS
@@ -234,69 +204,70 @@ end
 --                                            PvP Display                                             --
 --------------------------------------------------------------------------------------------------------
 
--- Render the available PvP snapshot.
-ns.UITransitions.RegisterPage(mod, {scroll, scrollbar, rankIcon, rankTitle, rankNumber, status}, function()
-    mod:Draw(ex.pvpData or {state = "unavailable"})
-    mod:HasData(mod.visibleFields > 0)
-end)
-function mod:Draw(data)
-    P.Filter(data)
-    if ns.UITransitions.DeferPage(self, data.state == "ready", data.state == "unavailable") then return end
-    if progress then
-        progress:Hide()
-        progress:SetValue(0)
+-- Resolve a Forever rank name with the inspected player's faction and gender.
+local function ForeverRankName(rank, faction, sex)
+    if rank == 0 then return C.Text(PVP_RANK_0_NAME) end
+    local first = Enum and Enum.PvPRanks and C.Number(Enum.PvPRanks.Rank_1)
+    if not first or (faction ~= "Alliance" and faction ~= "Horde") then return end
+    local key = string.format("PVP_RANK_%d_%d", first + rank - 1, faction == "Alliance" and 1 or 0)
+    local name = C.Text(C.Try(GetText, key, sex))
+    if not name or name == "" or name == key then
+        name = C.Text(_G[key])
     end
+    if name and name ~= "" then return name end
+end
+
+-- Lay out a wrapped label, optionally with a right-aligned value.
+local function ForeverRow(row, y, label, value, valueWidth)
+    row:ClearAllPoints()
+    row:SetPoint("TOPLEFT", 0, y)
+    row:SetPoint("TOPRIGHT", 0, y)
+    row.label:ClearAllPoints()
+    row.label:SetPoint("TOPLEFT")
+    row.label:SetPoint("TOPRIGHT", valueWidth and -valueWidth - 8 or 0, 0)
+    row.label:SetText(label)
+    row.label:SetTextColor(1, 1, 1)
+    row.label:SetShown(label ~= "")
+    row.value:SetText(value or "")
+    row.value:SetTextColor(1, 1, 1)
+    row.value:SetShown(value ~= nil)
+    if valueWidth then row.value:SetWidth(valueWidth) end
+    row:SetHeight(math.max(row.label:GetStringHeight(), row.value:GetStringHeight()) + foreverRowPadding)
+    row:Show()
+end
+
+local function ForeverHeading(heading, y)
+    heading:ClearAllPoints()
+    heading:SetPoint("TOPLEFT", 0, y)
+    heading:SetPoint("TOPRIGHT", 0, y)
+    heading:SetJustifyH("LEFT")
+    heading:Show()
+    return y - heading:GetStringHeight() - 6
+end
+
+-- Show Forever progression only where the inspection has data for it.
+function mod:DrawForever(data)
+    progress:SetValue(0)
     rankIcon:Hide()
     rankIcon.tip = nil
     rankIcon.texture:SetTexture(nil)
-    rankTitle:SetText("")
-    rankNumber:SetText("")
-    local foreverRank = C.isForever and P.Count(data.foreverRank)
-    if mod.page.header then
-        mod.page.header:SetShown(not foreverRank)
+
+    local rank = data.foreverRank
+    local faction, sex = C.Text(ex.info.factionGroup), C.Number(ex.info.sex)
+    if rank and not ex.isCacheEntry and ex.unit then
+        faction = C.Text(C.Try(UnitFactionGroup, ex.unit), faction)
+        sex = C.Number(C.Try(UnitSex, ex.unit), sex)
     end
-    if foreverRank then
-        local faction = C.Text(ex.info.factionGroup)
-        local sex = C.Number(ex.info.sex)
-        if not ex.isCacheEntry and ex.unit then
-            faction = C.Text(C.Try(UnitFactionGroup, ex.unit), faction)
-            sex = C.Number(C.Try(UnitSex, ex.unit), sex)
-        end
-        local firstRank = Enum and Enum.PvPRanks and C.Number(Enum.PvPRanks.Rank_1)
-        local name = foreverRank == 0 and C.Text(PVP_RANK_0_NAME) or nil
-        if
-            foreverRank > 0
-            and foreverRank <= 14
-            and firstRank
-            and (faction == "Alliance" or faction == "Horde")
-        then
-            local key =
-                string.format("PVP_RANK_%d_%d", firstRank + foreverRank - 1, faction == "Alliance" and 1 or 0)
-            name = C.Text(C.Try(GetText, key, sex))
-            if not name or name == "" or name == key then
-                name = C.Text(_G[key])
-            end
-        end
-        if name == "" then
-            name = nil
-        end
-        rankTitle:SetText(name or L[foreverRank == 0 and "Unranked" or "Rank"])
-        rankNumber:SetText(L.Rank .. " " .. foreverRank)
-        if foreverRank > 0 and foreverRank <= 14 then
-            local atlas = "UI-Character-Info-Honor-Icon-" .. foreverRank
+    rankTitle:SetText(rank and (ForeverRankName(rank, faction, sex) or L[rank == 0 and "Unranked" or "Rank"]) or "")
+    rankNumber:SetText(rank and L.Rank .. " " .. rank or "")
+    if rank then
+        local icon = rank > 0 and tostring(rank) or faction
+        if rank > 0 or faction == "Alliance" or faction == "Horde" then
+            local atlas = "UI-Character-Info-Honor-Icon-" .. icon
             if C.IsTable(C.Try(C_Texture and C_Texture.GetAtlasInfo, atlas)) then
                 rankIcon.texture:SetAtlas(atlas)
-            else
-                rankIcon.texture:SetTexture(
-                    "Interface\\PvPRankBadges\\PvPRank" .. string.format("%02d", foreverRank)
-                )
-            end
-            rankIcon.tip = rankTitle:GetText()
-            rankIcon:Show()
-        elseif foreverRank == 0 and (faction == "Alliance" or faction == "Horde") then
-            local atlas = "UI-Character-Info-Honor-Icon-" .. faction
-            if C.IsTable(C.Try(C_Texture and C_Texture.GetAtlasInfo, atlas)) then
-                rankIcon.texture:SetAtlas(atlas)
+            elseif rank > 0 then
+                rankIcon.texture:SetTexture("Interface\\PvPRankBadges\\PvPRank" .. string.format("%02d", rank))
             else
                 rankIcon.texture:SetTexture("Interface\\TargetingFrame\\UI-PVP-" .. faction)
             end
@@ -304,13 +275,126 @@ function mod:Draw(data)
             rankIcon:Show()
         end
     end
-    self.visibleFields = foreverRank and 1 or 0
-    self.contentTop = foreverRank and 80 or 44
+    if self.page.header then self.page.header:SetShown(not rank) end
+
+    local seasonNumber = P.Count(data.season)
+    local showSeason = seasonNumber and seasonNumber > 0
+    season:ClearAllPoints()
+    season:SetPoint("TOPRIGHT", -P.scrollInset, rank and -20 or -36)
+    season:SetWidth(self.page:GetWidth() * 0.30)
+    season:SetText(showSeason and string.format(L["Season %d"], seasonNumber) or "")
+    season:SetShown(not not showSeason)
+    rankTitle:ClearAllPoints()
+    rankTitle:SetPoint("TOPLEFT", 80, -20)
+    rankTitle:SetPoint("TOPRIGHT", showSeason and -P.scrollInset - 8 - season:GetWidth() or -P.scrollInset, -20)
+    rankNumber:ClearAllPoints()
+    rankNumber:SetPoint("TOPLEFT", rankTitle, "BOTTOMLEFT", 0, -4)
+    rankNumber:SetPoint("TOPRIGHT", rankTitle, "BOTTOMRIGHT", 0, -4)
+    self.contentTop = rank and math.max(80, 32 + rankTitle:GetStringHeight() + rankNumber:GetStringHeight()) or 44
+    if showSeason then
+        self.contentTop = math.max(self.contentTop, (rank and 26 or 42) + season:GetStringHeight())
+    end
+    self:LayoutScroll(P.scrollInset)
+    local height = self:LayoutForeverRows(data, rank, faction, sex)
+    if height > scroll:GetHeight() then
+        self:LayoutScroll()
+        height = self:LayoutForeverRows(data, rank, faction, sex)
+    end
+    self.visibleFields = (rank or height > 0) and 1 or 0
+    content:SetHeight(math.max(1, height))
+    self:RefreshScroll()
+    status:SetText(data.state == "loading" and (LOADING or "Loading...") or "")
+end
+
+-- Measure the rows at the current width, reserving scrollbar space only when needed.
+function mod:LayoutForeverRows(data, rank, faction, sex)
+    for _, row in ipairs(rows) do row:Hide() end
+    rankPoints:Hide()
+    honor:Hide()
+    progress:Hide()
+    goal:Hide()
+    nextRank:Hide()
+    local total, points, threshold, percent = data.totalRankPoints, data.honorCurrent, data.honorNextLevel, data.rankProgress
+    local valueWidth = math.max(1, content:GetWidth() * 0.53)
+    local y = 0
+    if total or points or percent then
+        y = ForeverHeading(rankPoints, y)
+    end
+    if total then
+        local totalText = C.FormatNumber(total)
+        if data.weeklyRankCap and data.weeklyRankCap > 0 then
+            totalText = totalText .. " / " .. C.FormatNumber(data.weeklyRankCap)
+            if data.weeklyMaxRank then
+                totalText = totalText .. " |cffa7a7ab(" .. L.Rank .. " " .. data.weeklyMaxRank .. ")|r"
+            end
+        end
+        ForeverRow(rows[12], y, L["Total rank progress"], totalText, valueWidth)
+        y = y - rows[12]:GetHeight()
+    end
+    if points then
+        local current = rank and string.format(L["Current rank %d"], rank) .. " · " or ""
+        local pointsText = C.FormatNumber(points)
+        if threshold and threshold > 0 then pointsText = pointsText .. " / " .. C.FormatNumber(threshold) end
+        ForeverRow(rows[10], y, current .. ns.ProgressBars.colorCode .. pointsText .. "|r")
+        y = y - rows[10]:GetHeight()
+    end
+    if percent then
+        local row = rows[9]
+        ns.ProgressBars.ApplyPvPStyle(progress)
+        ForeverRow(row, y, points and "" or L["Rank progress (%)"])
+        local barTop = points and 1 or row:GetHeight()
+        progress:ClearAllPoints()
+        progress:SetPoint("TOPLEFT", 1, -barTop)
+        progress:SetPoint("TOPRIGHT", -1, -barTop)
+        ns.ProgressBars.Set(progress, percent, 100, string.format("%.1f%%", percent):gsub("%.0%%", "%%"))
+        progress:Show()
+        local height = barTop + progress:GetHeight() + foreverRowPadding + 1
+        if rank and rank < 14 and points and threshold and threshold > 0 then
+            local name = ForeverRankName(rank + 1, faction, sex)
+            nextRank:ClearAllPoints()
+            nextRank:SetPoint("TOPLEFT", 0, -height)
+            nextRank:SetPoint("TOPRIGHT", 0, -height)
+            nextRank:SetText("|cffa7a7ab" .. L["Next rank:"] .. "|r " .. (rank + 1) .. (name and " · " .. name or ""))
+            nextRank:Show()
+            goal:Show()
+            height = height + nextRank:GetStringHeight()
+        end
+        row:SetHeight(height)
+        y = y - height
+    end
+    if data.todayHK or data.lifetimeHK then
+        y = ForeverHeading(honor, y - (y < 0 and 8 or 0))
+        if data.todayHK then
+            ForeverRow(rows[11], y, L["Today"], C.FormatNumber(data.todayHK), valueWidth)
+            y = y - rows[11]:GetHeight()
+        end
+        if data.lifetimeHK then
+            ForeverRow(rows[2], y, L["Lifetime"], C.FormatNumber(data.lifetimeHK), valueWidth)
+            y = y - rows[2]:GetHeight()
+        end
+    end
+    return -y
+end
+
+-- Render the available PvP snapshot.
+ns.UITransitions.RegisterPage(mod, {scroll, scrollbar, rankIcon, rankTitle, rankNumber, status, season}, function()
+    mod:Draw(ex.pvpData or {state = "unavailable"})
+    mod:HasData(mod.visibleFields > 0)
+end)
+function mod:Draw(data)
+    P.Filter(data)
+    if ns.UITransitions.DeferPage(self, data.state == "ready", data.state == "unavailable") then return end
+    self.displayData = data
+    if C.isForever then
+        self:DrawForever(data)
+        return
+    end
+    self.visibleFields = 0
     local y = 0
     local group
     honor:Hide()
     ratings:Hide()
-    for _, index in ipairs({ 1, 2, 9, 10, 15, 16, 11, 12, 13, 14, 3, 4, 8, 5, 6, 7 }) do
+    for _, index in ipairs(fieldOrder) do
         local field = fields[index]
         local key, label = field[1], field[2]
         local row = rows[index]
@@ -318,15 +402,9 @@ function mod:Draw(data)
         row:ClearAllPoints()
         row:SetPoint("TOPLEFT", 0, y)
         row:SetPoint("TOPRIGHT", 0, y)
-        local valueWidth = key == "honorCurrent" and 110 or 60
-        row.value:SetWidth(valueWidth)
-        row.label:SetPoint("TOPRIGHT", -valueWidth - 4, 0)
         row.unavailable = not C.IsNumber(value)
         row.label:SetText(L[label])
         row.value:SetText(row.unavailable and "" or C.FormatNumber(value))
-        if key == "honorCurrent" and C.IsNumber(value) and P.Count(data.honorNextLevel) then
-            row.value:SetText(C.FormatNumber(value) .. " / " .. C.FormatNumber(data.honorNextLevel))
-        end
         row.value:SetTextColor(1, 0.82, 0)
         local record = data.records and data.records[key]
         local valid = C.IsTable(record) and Record(record.played, record.won, record.rounds)
@@ -353,7 +431,7 @@ function mod:Draw(data)
         end
         row.record:SetText(recordText)
         row.record:SetShown(recordText ~= "")
-        local labelHeight = C.Number(row.label:GetStringHeight(), 0)
+        local labelHeight = math.max(row.label:GetStringHeight(), row.value:GetStringHeight())
         local recordTop = math.max(C.isMists and 20 or 16, labelHeight + 2)
         row.record:ClearAllPoints()
         row.record:SetPoint("TOPLEFT", 4, -recordTop)
@@ -368,20 +446,10 @@ function mod:Draw(data)
             recordText ~= "" and (recordTop + C.Number(row.record:GetStringHeight(), 0) + 4) or 0
         )
         row:SetHeight(height)
-        if index == 9 and progress and not row.unavailable then
-            local progressTop = math.max(17, labelHeight + 3)
-            progress:ClearAllPoints()
-            progress:SetPoint("TOPLEFT", 0, -progressTop)
-            progress:SetPoint("TOPRIGHT", 0, -progressTop)
-            ns.ProgressBars.Set(progress, value, 100, string.format("%.1f%%", value):gsub("%.0%%", "%%"))
-            row.value:SetText("")
-            progress:Show()
-            row:SetHeight(math.max(38, progressTop + 20))
-        end
         row:SetShown(supported)
         if supported then
             self.visibleFields = self.visibleFields + 1
-            local section = (index <= 2 or index > 8) and "honor" or "ratings"
+            local section = index <= 2 and "honor" or "ratings"
             if section ~= group then
                 if group then
                     y = y - 6
@@ -389,8 +457,10 @@ function mod:Draw(data)
                 local header = section == "honor" and honor or ratings
                 header:ClearAllPoints()
                 header:SetPoint("TOPLEFT", 0, y)
+                header:SetPoint("TOPRIGHT", 0, y)
+                header:SetJustifyH("LEFT")
                 header:Show()
-                y = y - (C.isMists and 24 or 18)
+                y = y - math.max(C.isMists and 24 or 18, header:GetStringHeight() + 4)
                 group = section
             end
             row:ClearAllPoints()
@@ -448,7 +518,7 @@ function mod:Read(unit)
     local data = {
         time = time(),
         capture = current and session.capture or nil,
-        season = P.Count(C.Try(GetCurrentArenaSeason)),
+        season = (ratedPvP or C.isForever) and P.Count(C.Try(GetCurrentArenaSeason)) or nil,
         state = waiting and "loading" or "unavailable",
         records = {},
         weekly = {},
@@ -460,6 +530,10 @@ function mod:Read(unit)
     local honorData
     if ex.isSelf then
         honorData = P.Honor(unit, true)
+    elseif current and session.honorReady then
+        honorData = P.Honor(unit, false)
+    end
+    if ratedPvP and ex.isSelf then
         local api = C_PvP or {}
         local personal = api.GetPersonalRatedInfo or GetPersonalRatedInfo
         Personal(data, "arena2", personal, 1)
@@ -472,8 +546,7 @@ function mod:Read(unit)
             Personal(data, "shuffle", personal, 7)
             Personal(data, "blitz", personal, 9)
         end
-    elseif current and session.honorReady then
-        honorData = P.Honor(unit, false)
+    elseif ratedPvP and current and session.honorReady then
         for index, size in ipairs(C.profile.arenaBrackets) do
             local arena = ns.PvP.Arena(index, false)
             local key = "arena" .. size
@@ -509,7 +582,7 @@ function mod:Read(unit)
         data.lifetimeHK = honorData.lifetimeHK
         data.honorLevel = C.Number(honorData.honorLevel, data.honorLevel)
         if C.isForever then
-            for _, key in ipairs({ "foreverRank", "rankProgress", "honorCurrent", "honorNextLevel", "todayHK", "weeklyRankCap", "weeklyRankCapIncrease" }) do
+            for _, key in ipairs({ "foreverRank", "rankProgress", "honorCurrent", "honorNextLevel", "totalRankPoints", "todayHK", "weeklyRankCap", "weeklyMaxRank" }) do
                 data[key] = honorData[key]
             end
             data.honorLevel = nil
@@ -553,7 +626,9 @@ function mod:OnInspect(unit)
     self:ScrollTo(0)
     self:HasData(nil)
     if ex.isSelf then
-        C.Try(C_PvP and C_PvP.RequestRatedInfo or RequestRatedInfo)
+        if ratedPvP then
+            C.Try(C_PvP and C_PvP.RequestRatedInfo or RequestRatedInfo)
+        end
         self:Read(unit)
     else
         self:Draw({ state = "loading" })
@@ -578,17 +653,9 @@ function mod:OnClearInspect()
     ex.pvpData, self.visibleFields = nil, 0
     self:HasData(nil)
     if self.transitionPending then return end
+    self.displayData = nil
     self:ScrollTo(0)
-    if progress then
-        progress:Hide()
-        progress:SetValue(0)
-    end
-    ex.pvpData = nil
-    rankIcon:Hide()
-    rankIcon.tip = nil
-    rankIcon.texture:SetTexture(nil)
-    rankTitle:SetText("")
-    rankNumber:SetText("")
+    if C.isForever then self:DrawForever({}) end
     self:HasData(nil)
 end
 
@@ -643,10 +710,10 @@ function mod:OnCacheLoaded(entry)
     self:Draw(data)
     self:HasData(self.visibleFields > 0)
 end
-if C.isRetail or C.isForever or C.isMists then
+if ratedPvP or C.isForever then
     local updates = CreateFrame("Frame")
     mod.selfUpdateFrame = updates
-    if C.isRetail or C.isMists then
+    if ratedPvP then
         updates:RegisterEvent("PVP_RATED_STATS_UPDATE")
     end
     if C.isForever then

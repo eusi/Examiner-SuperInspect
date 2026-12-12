@@ -16,7 +16,73 @@ if ns.blocked then
 end
 local C, P = ns.Compat, {}
 ns.PvP = P
+P.scrollInset = 16
 local L = ns.L
+
+
+--------------------------------------------------------------------------------------------------------
+--                                          PvP Scroll View                                           --
+--------------------------------------------------------------------------------------------------------
+
+-- Clamp the offset and synchronize the scrollbar.
+function P:ScrollTo(value)
+    local offset = math.max(0, math.min(self.maxScroll or 0, value))
+    if self.scroll:GetVerticalScroll() ~= offset then
+        self.scroll:SetVerticalScroll(offset)
+    end
+    if self.scrollbar:GetValue() ~= offset then
+        self.scrollbar:SetValue(offset)
+    end
+    if self.scrollUp then
+        self.scrollUp:SetEnabled(offset > 0.005)
+    end
+    if self.scrollDown then
+        self.scrollDown:SetEnabled((self.maxScroll or 0) - offset > 0.005)
+    end
+end
+
+-- Show scrolling controls only when PvP content overflows.
+function P:RefreshScroll()
+    self.maxScroll = math.max(0, self.content:GetHeight() - self.scroll:GetHeight())
+    self.scrollbar:SetMinMaxValues(0, self.maxScroll)
+    self.scrollbar:SetShown(self.maxScroll > 0)
+    self:ScrollTo(self.scroll:GetVerticalScroll())
+end
+
+-- Fit the PvP viewport to the available content height.
+function P:LayoutScroll(rightInset)
+    self.scroll:ClearAllPoints()
+    self.scroll:SetPoint("TOPLEFT", P.scrollInset, -self.contentTop)
+    self.scroll:SetSize(
+        math.max(1, self.page:GetWidth() - P.scrollInset - (rightInset or 32)),
+        math.max(1, self.page:GetHeight() - self.contentTop - self.contentBottom)
+    )
+    self.content:SetWidth(self.scroll:GetWidth())
+    self:RefreshScroll()
+end
+
+-- Add the same scroll controls to both PvP layouts.
+function P.CreateScroll(mod, bottom)
+    local scroll = CreateFrame("ScrollFrame", "ExaminerPvPScroll", mod.page, "UIPanelScrollFrameTemplate")
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(272, 1)
+    scroll:SetScrollChild(content)
+    local scrollbar = scroll.ScrollBar or _G[scroll:GetName() .. "ScrollBar"]
+    scrollbar.scrollStep = 32
+    mod.scroll, mod.content, mod.scrollbar = scroll, content, scrollbar
+    mod.scrollUp = scrollbar.ScrollUpButton or _G[scrollbar:GetName() .. "ScrollUpButton"]
+    mod.scrollDown = scrollbar.ScrollDownButton or _G[scrollbar:GetName() .. "ScrollDownButton"]
+    mod.contentTop, mod.contentBottom = 44, bottom
+    mod.LayoutScroll, mod.RefreshScroll, mod.ScrollTo = P.LayoutScroll, P.RefreshScroll, P.ScrollTo
+    scrollbar:SetScript("OnValueChanged", function(_, value) mod:ScrollTo(value) end)
+    scroll:SetScript("OnScrollRangeChanged", function() mod:RefreshScroll() end)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(_, delta)
+        mod:ScrollTo(scroll:GetVerticalScroll() - delta * scrollbar.scrollStep)
+    end)
+    mod:LayoutScroll()
+    return content
+end
 
 
 --------------------------------------------------------------------------------------------------------
@@ -95,7 +161,7 @@ function P.Allows(key)
         return true
     end
     if key == "arena2" or key == "arena3" or key == "rbg" then
-        return C.isRetail or C.isForever or C.isMists
+        return C.isRetail or C.isMists
     end
     if key == "arena5" then
         return C.isMists
@@ -109,9 +175,10 @@ function P.Allows(key)
             or key == "rankProgress"
             or key == "honorCurrent"
             or key == "honorNextLevel"
+            or key == "totalRankPoints"
             or key == "todayHK"
             or key == "weeklyRankCap"
-            or key == "weeklyRankCapIncrease"
+            or key == "weeklyMaxRank"
         )
 end
 
@@ -130,9 +197,10 @@ function P.Filter(data)
         "rankProgress",
         "honorCurrent",
         "honorNextLevel",
+        "totalRankPoints",
         "todayHK",
         "weeklyRankCap",
-        "weeklyRankCapIncrease",
+        "weeklyMaxRank",
         "todayHonor",
         "yesterdayHK",
         "yesterdayHonor",
@@ -153,6 +221,10 @@ function P.Filter(data)
     if data.foreverRank and data.foreverRank > 14 then
         data.foreverRank = nil
     end
+    if data.weeklyMaxRank and (data.weeklyMaxRank == 0 or data.weeklyMaxRank > 14) then
+        data.weeklyMaxRank = nil
+    end
+    data.weeklyRankCapIncrease = nil
     for _, group in ipairs({ "records", "weekly", "wins" }) do
         if not C.IsTable(data[group]) then
             data[group] = {}
@@ -207,16 +279,18 @@ function P.Honor(unit, isSelf)
                 data.honorCurrent, data.honorNextLevel =
                     P.Count(info.renownReputationEarned), P.Count(info.renownLevelThreshold)
                 data.rankProgress = P.RankProgress(data.honorCurrent, data.honorNextLevel)
+                if data.foreverRank and data.foreverRank <= 14 and data.honorCurrent then
+                    local base = P.Count(C.Try(C_MajorFactions.GetTotalReputationForRenownLevel, 2800, data.foreverRank))
+                    if base then
+                        data.totalRankPoints = base + data.honorCurrent
+                    end
+                end
                 -- Use the same progression levels as Blizzard's own PvP detail pane.
                 local currentLevel = P.Count(info.currentWeekProgressiveMaxLevel)
-                local previousLevel = P.Count(info.previousWeekProgressiveMaxLevel)
-                if currentLevel then
-                    data.weeklyRankCap = P.Count(C.Try(C_MajorFactions.GetTotalReputationForRenownLevel, 2800, currentLevel))
-                end
-                if data.weeklyRankCap and previousLevel then
-                    local previousCap = P.Count(C.Try(C_MajorFactions.GetTotalReputationForRenownLevel, 2800, previousLevel))
-                    if previousCap and data.weeklyRankCap >= previousCap then
-                        data.weeklyRankCapIncrease = data.weeklyRankCap - previousCap
+                if currentLevel and currentLevel > 0 and currentLevel <= 14 then
+                    local cap = P.Count(C.Try(C_MajorFactions.GetTotalReputationForRenownLevel, 2800, currentLevel))
+                    if cap and cap > 0 then
+                        data.weeklyMaxRank, data.weeklyRankCap = currentLevel, cap
                     end
                 end
                 if
@@ -274,6 +348,7 @@ end
 
 -- Read the rated brackets supported by this client.
 function P.Arena(index, isSelf)
+    if not C.profile.arenaBrackets[index] then return end
     local name, size, rating, played, won, personal, weeklyPlayed, weeklyWon
     if isSelf and C.isTBC then
         local _teamPlayed, _teamWon, _playerPlayed, _seasonPlayed, _rank

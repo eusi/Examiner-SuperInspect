@@ -9,28 +9,40 @@ local _, ns = ...
 if ns.blocked then return end
 local C, B = ns.Compat, {}
 ns.ProgressBars = B
+local fillRed, fillGreen, fillBlue = 51, 140, 217
+B.colorCode = string.format("|cff%02x%02x%02x", fillRed, fillGreen, fillBlue)
 
 --------------------------------------------------------------------------------------------------------
 --                                          Shared Controls                                           --
 --------------------------------------------------------------------------------------------------------
 
 -- Create one blue progress bar with a dark background and a restrained native border.
-function B.Create(parent)
+function B.Create(parent, simpleBorder)
     local bar = CreateFrame("StatusBar", nil, parent)
     bar:SetHeight(16)
     bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    bar:SetStatusBarColor(0.2, 0.55, 0.85)
+    bar:SetStatusBarColor(fillRed / 255, fillGreen / 255, fillBlue / 255)
     bar:SetMinMaxValues(0, 100)
     local background = bar:CreateTexture(nil, "BACKGROUND")
     background:SetAllPoints()
     background:SetColorTexture(0, 0, 0, 0.9)
-    local border = CreateFrame("Frame", nil, bar, "BackdropTemplate")
-    border:SetAllPoints()
-    border:SetFrameLevel(bar:GetFrameLevel() + 1)
-    border:EnableMouse(false)
-    border:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=8})
-    border:SetBackdropBorderColor(0.6, 0.55, 0.45, 1)
-    local label = ns.Fonts.Create(border, nil, "OVERLAY", "GameFontHighlightSmall")
+    local labelParent = bar
+    if simpleBorder then
+        local outline = bar:CreateTexture(nil, "BACKGROUND", nil, -1)
+        outline:SetPoint("TOPLEFT", -1, 1)
+        outline:SetPoint("BOTTOMRIGHT", 1, -1)
+        outline:SetColorTexture(0.40, 0.40, 0.40, 1)
+        bar.outline = outline
+    else
+        local border = CreateFrame("Frame", nil, bar, "BackdropTemplate")
+        border:SetAllPoints()
+        border:SetFrameLevel(bar:GetFrameLevel() + 1)
+        border:EnableMouse(false)
+        border:SetBackdrop({edgeFile="Interface\\Tooltips\\UI-Tooltip-Border", edgeSize=8})
+        border:SetBackdropBorderColor(0.6, 0.55, 0.45, 1)
+        labelParent = border
+    end
+    local label = ns.Fonts.Create(labelParent, nil, "OVERLAY", "GameFontHighlightSmall")
     label:SetPoint("CENTER", bar, "CENTER")
     label:SetJustifyH("CENTER")
     label:SetTextColor(1, 1, 1)
@@ -38,6 +50,19 @@ function B.Create(parent)
     label:SetShadowOffset(1, -1)
     bar.text = label
     return bar
+end
+
+-- Match PvP frame edges to the active style without changing progress colors.
+function B.ApplyPvPStyle(bar)
+    if not bar.outline then return end
+    local style = ns.ex.cfg.style
+    if style == "classic" or style == "forever" then
+        bar.outline:SetColorTexture(0.55, 0.46, 0.33, 1)
+    elseif style == "modern" then
+        bar.outline:SetColorTexture(0.34, 0.34, 0.34, 1)
+    else
+        bar.outline:SetColorTexture(0.40, 0.40, 0.40, 1)
+    end
 end
 
 -- Fill only from known finite values; preserve the actual counters in the label.

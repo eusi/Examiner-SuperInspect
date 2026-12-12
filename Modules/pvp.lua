@@ -41,25 +41,25 @@ end
 mod:CreatePage(true, PLAYER_V_PLAYER)
 mod:HasButton(true)
 mod.canCache = true
+local content = P.CreateScroll(mod, 16)
 
 -- VARIABLES
 
 local labels = {}
 mod.labels = labels
 local sideHeaders = {}
+mod.sideHeaders = sideHeaders
 local arena = {}
 mod.arenaRows = arena
-local extraHonor = ExaminerNS.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontHighlightSmall")
-extraHonor:SetPoint("TOPLEFT", 16, -88)
-extraHonor:SetPoint("TOPRIGHT", -16, -88)
+local extraHonor = ExaminerNS.Fonts.Create(content, nil, "ARTWORK", "GameFontHighlightSmall")
+mod.extraHonor = extraHonor
 extraHonor:SetJustifyH("LEFT")
+extraHonor:SetNonSpaceWrap(true)
 extraHonor:SetSpacing(6)
 local progress
 if C.isEra then
-    progress = ExaminerNS.ProgressBars.Create(mod.page)
+    progress = ExaminerNS.ProgressBars.Create(content, true)
     mod.rankProgressBar = progress
-    progress:SetPoint("TOPLEFT", extraHonor, "BOTTOMLEFT", 0, -4)
-    progress:SetPoint("TOPRIGHT", extraHonor, "BOTTOMRIGHT", 0, -4)
     progress:Hide()
 end
 
@@ -95,6 +95,7 @@ end
 
 -- Prepare honor data for a new inspected player.
 function mod:OnInspect(unit)
+    self:ScrollTo(0)
     if ex.isSelf then
         self:LoadHonorNormal()
     end
@@ -122,6 +123,7 @@ end
 
 -- Restore honor details from the saved player snapshot.
 function mod:OnCacheLoaded(entry, unit)
+    self:ScrollTo(0)
     self:OnClearInspect()
     if entry.Honor then
         self:HasData(true)
@@ -171,20 +173,17 @@ function mod:OnClearInspect()
     wipe(hd)
     self:HasData(nil)
     if self.transitionPending then return end
+    self:ScrollTo(0)
     if progress then
         progress:Hide()
         progress:SetValue(0)
     end
-    self.waiting, self.visibleData, ex.pvpData = nil, nil, nil
-    self:HasData(nil)
-    -- HEADER
-
     self.rankIcon:Hide()
+    self.rankIcon.tip = nil
     self.rankTitle:SetText("")
     self.highestRank:SetText("")
     self.highestRank:Hide()
 
-    wipe(hd)
     extraHonor:SetText("")
     for _, row in ipairs(arena) do
         row:Hide()
@@ -196,6 +195,8 @@ function mod:OnClearInspect()
         header:Hide()
     end
     labels[9]:SetTextColor(1, 1, 0)
+    content:SetHeight(1)
+    self:RefreshScroll()
 end
 
 
@@ -255,20 +256,9 @@ function mod:UpdateHonor()
     local highest = C.isEra and RankText(hd.lifetimeRank, hd.lifetimeRankName)
     self.highestRank:SetText(highest and (L["Highest PvP rank"] .. ": " .. highest) or "")
     self.highestRank:SetShown(highest ~= nil and highest ~= false)
-    local offset = highest and 16 or 0
-    local rowHeight, tableTop = 24, 44
-    for i, label in ipairs(labels) do
-        label:ClearAllPoints()
-        if (i - 1) % 3 == 0 then
-            label:SetPoint("TOP", -28, -tableTop - (i - 1) / 3 * rowHeight - offset)
-        else
-            label:SetPoint("LEFT", labels[i - 1], "RIGHT")
-        end
-    end
-    extraHonor:ClearAllPoints()
-    local detailTop = 120
-    extraHonor:SetPoint("TOPLEFT", 16, -detailTop - offset)
-    extraHonor:SetPoint("TOPRIGHT", -16, -detailTop - offset)
+    local headingHeight = self.rankIcon:IsShown() and self.rankTitle:GetStringHeight() or 0
+    self.contentTop = math.max(44, 24 + headingHeight + (highest and self.highestRank:GetStringHeight() + 4 or 0))
+    self:LayoutScroll()
     -- SHOW KILLS/HONOR
 
     local values = { hd.todayHK, hd.yesterdayHK, hd.lifetimeHK, hd.todayHonor, hd.yesterdayHonor }
@@ -282,6 +272,27 @@ function mod:UpdateHonor()
     end
     sideHeaders[1]:SetShown(C.IsNumber(hd.todayHK) or C.IsNumber(hd.yesterdayHK) or C.IsNumber(hd.lifetimeHK))
     sideHeaders[2]:SetShown(C.IsNumber(hd.todayHonor) or C.IsNumber(hd.yesterdayHonor))
+    local headerWidth = content:GetWidth() * 0.30
+    local columnWidth = (content:GetWidth() - headerWidth) / 3
+    local y = 0
+    for rowIndex = 0, 2 do
+        local height = 0
+        local header = sideHeaders[rowIndex]
+        if header and header:IsShown() then
+            header:SetWidth(math.max(1, headerWidth - 4))
+            header:ClearAllPoints()
+            header:SetPoint("TOPLEFT", 0, -y)
+            height = header:GetStringHeight()
+        end
+        for column = 1, 3 do
+            local label = labels[rowIndex * 3 + column]
+            label:SetWidth(math.max(1, columnWidth - 4))
+            label:ClearAllPoints()
+            label:SetPoint("TOPLEFT", headerWidth + (column - 1) * columnWidth + 2, -y)
+            if label:IsShown() then height = math.max(height, label:GetStringHeight()) end
+        end
+        if height > 0 then y = y + math.max(24, height + 4) end
+    end
     local detail = {}
     if C.isEra then
         for _, field in ipairs({
@@ -304,6 +315,19 @@ function mod:UpdateHonor()
         end
     end
     extraHonor:SetText(table.concat(detail, "\n"))
+    if #detail > 0 then
+        extraHonor:ClearAllPoints()
+        extraHonor:SetPoint("TOPLEFT", 0, -y - 6)
+        extraHonor:SetPoint("TOPRIGHT", 0, -y - 6)
+        y = y + 6 + extraHonor:GetStringHeight()
+    end
+    if progress and progress:IsShown() then
+        ExaminerNS.ProgressBars.ApplyPvPStyle(progress)
+        progress:ClearAllPoints()
+        progress:SetPoint("TOPLEFT", 1, -y - 4)
+        progress:SetPoint("TOPRIGHT", -1, -y - 4)
+        y = y + progress:GetHeight() + 6
+    end
     for index, row in ipairs(arena) do
         local data = hd.arenas and hd.arenas[index]
         row:SetShown(C.IsTable(data))
@@ -316,8 +340,22 @@ function mod:UpdateHonor()
                 C.IsNumber(data.personal) and (L["Personal rating"] .. ": " .. C.FormatNumber(data.personal))
                     or ""
             )
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", 0, -y - 6)
+            row:SetPoint("TOPRIGHT", 0, -y - 6)
+            local height = math.max(row.title:GetStringHeight(), row.rating:GetStringHeight())
+            for _, line in ipairs({row.record, row.personal}) do
+                line:ClearAllPoints()
+                line:SetPoint("TOPLEFT", 0, -height - 3)
+                line:SetPoint("TOPRIGHT", 0, -height - 3)
+                if line:GetText() ~= "" then height = height + 3 + line:GetStringHeight() end
+            end
+            row:SetHeight(height)
+            y = y + height + 6
         end
     end
+    content:SetHeight(math.max(1, y))
+    self:RefreshScroll()
     local visible = self.rankIcon:IsShown() or self.highestRank:IsShown() or #detail > 0
     for i = 4, 9 do
         if labels[i]:IsShown() then
@@ -358,17 +396,19 @@ mod.rankTitle = ExaminerNS.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontNorma
 mod.rankTitle:SetPoint("TOPLEFT", 40, -14)
 mod.rankTitle:SetPoint("TOPRIGHT", -12, -14)
 mod.rankTitle:SetJustifyH("LEFT")
+mod.rankTitle:SetNonSpaceWrap(true)
 mod.highestRank = ExaminerNS.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontHighlightSmall")
-mod.highestRank:SetPoint("TOPLEFT", 40, -31)
-mod.highestRank:SetPoint("TOPRIGHT", -12, -31)
+mod.highestRank:SetPoint("TOPLEFT", mod.rankTitle, "BOTTOMLEFT", 0, -4)
+mod.highestRank:SetPoint("TOPRIGHT", mod.rankTitle, "BOTTOMRIGHT", 0, -4)
 mod.highestRank:SetJustifyH("LEFT")
+mod.highestRank:SetNonSpaceWrap(true)
 mod.highestRank:Hide()
 
 -- HONOR LABELS
 
 for i = 1, 9 do
-    local l = ExaminerNS.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontHighlightSmall")
-    l:SetWidth(70)
+    local l = ExaminerNS.Fonts.Create(content, nil, "ARTWORK", "GameFontHighlightSmall")
+    l:SetNonSpaceWrap(true)
 
     if i <= 3 then
         l:SetText(
@@ -379,62 +419,57 @@ for i = 1, 9 do
         l:SetTextColor(1, 1, 0)
     end
 
-    if (i - 1) % 3 == 0 then
-        l:SetPoint("TOP", -28, -36 - (i - 1) / 3 * 12)
-    else
-        l:SetPoint("LEFT", labels[i - 1], "RIGHT")
-    end
-
     labels[i] = l
     l:Hide()
 end
 
 -- HONOR LABEL SIDE HEADERS
 
-local t = ExaminerNS.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontHighlightSmall")
-t:SetPoint("RIGHT", labels[4], "LEFT")
-t:SetWidth(90)
+local t = ExaminerNS.Fonts.Create(content, nil, "ARTWORK", "GameFontHighlightSmall")
 t:SetJustifyH("LEFT")
+t:SetNonSpaceWrap(true)
 t:SetText(L["Honor Kills"])
 t:SetTextColor(0.5, 0.75, 1)
 sideHeaders[1] = t
 t:Hide()
 
-t = ExaminerNS.Fonts.Create(mod.page, nil, "ARTWORK", "GameFontHighlightSmall")
-t:SetPoint("RIGHT", labels[7], "LEFT")
-t:SetWidth(90)
+t = ExaminerNS.Fonts.Create(content, nil, "ARTWORK", "GameFontHighlightSmall")
 t:SetJustifyH("LEFT")
+t:SetNonSpaceWrap(true)
 t:SetText(L["Honor Points"])
 t:SetTextColor(0.5, 0.75, 1)
 sideHeaders[2] = t
 t:Hide()
 if C.isTBC then
     for index = 1, 3 do
-        local row = CreateFrame("Frame", nil, mod.page)
-        row:SetHeight(58)
-        row:SetPoint("TOPLEFT", 16, -112 - (index - 1) * 60)
-        row:SetPoint("TOPRIGHT", -16, -112 - (index - 1) * 60)
+        local row = CreateFrame("Frame", nil, content)
         row.title = ExaminerNS.Fonts.Create(row, nil, "ARTWORK", "GameFontHighlightSmall")
         row.title:SetPoint("TOPLEFT")
         row.title:SetPoint("TOPRIGHT", -58, 0)
         row.title:SetJustifyH("LEFT")
+        row.title:SetNonSpaceWrap(true)
         row.title:SetTextColor(0.65, 0.8, 1)
         row.rating = ExaminerNS.Fonts.Create(row, nil, "ARTWORK", "GameFontNormalSmall")
         row.rating:SetPoint("TOPRIGHT")
+        row.rating:SetWidth(54)
+        row.rating:SetJustifyH("RIGHT")
         row.record = ExaminerNS.Fonts.Create(row, nil, "ARTWORK", "GameFontHighlightSmall")
-        row.record:SetPoint("TOPLEFT", 0, -17)
+        row.record:SetNonSpaceWrap(true)
         row.personal = ExaminerNS.Fonts.Create(row, nil, "ARTWORK", "GameFontHighlightSmall")
-        row.personal:SetPoint("TOPLEFT", 0, -33)
+        row.personal:SetNonSpaceWrap(true)
         row:Hide()
         arena[index] = row
     end
 end
-local fadeContents = {mod.rankIcon, mod.rankTitle, mod.highestRank, extraHonor}
-if progress then fadeContents[#fadeContents + 1] = progress end
-for _, group in ipairs({labels, sideHeaders, arena}) do
-    for _, region in ipairs(group) do fadeContents[#fadeContents + 1] = region end
-end
+local fadeContents = {mod.rankIcon, mod.rankTitle, mod.highestRank, mod.scroll, mod.scrollbar}
 ExaminerNS.UITransitions.RegisterPage(mod, fadeContents, function() mod:UpdateHonor() end)
+mod.page:SetScript("OnSizeChanged", function()
+    if next(hd) then mod:UpdateHonor() else mod:LayoutScroll() end
+end)
+function mod:OnConfigChanged(option)
+    if option == "font" then ExaminerNS.Fonts.Refresh(self.page) end
+    if (option == "font" or option == "style") and next(hd) then self:UpdateHonor() end
+end
 if C.isEra then
     local updates = CreateFrame("Frame")
     mod.selfUpdateFrame = updates

@@ -4,6 +4,10 @@ Changes to sAks/eusi's Examiner (SuperInspect) fork, newest first.
 
 Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
 
+## [2.1.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.1.0) — 2026-12-12
+
+- **TWEAK:** PvP page rework, with a focus on Forever.
+
 ## [2.0.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.0.0) — 2026-12-06
 
 - **TWEAK:** Updated name: Examiner Enhanced, reflecting major additions and improvements since 2024.

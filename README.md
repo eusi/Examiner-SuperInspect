@@ -38,7 +38,7 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 - **3D model:** Rotate, move, and zoom - even NPCs and players from the opposite faction.
 - **Inspect keybindings:** Inspect mouseover, your target, and yourself.
 - **Talents:** Interactive trees and spell tooltips. Retail/Forever build exports and Wowhead links.
-- **PvP:** Honor, kills, ranks, arena/rated records, and rank progress.
+- **PvP:** Honor, kills, ranks, rank progress, and rated records on Retail, TBC and Mists.
 - **Player cache:** Save inspections for later. Search, filter, and sort saved players.
 - **Guilds:** Guild details and crests where available.
 - **Achievements:** Completion dates, points, and rewards (Retail/Mists).

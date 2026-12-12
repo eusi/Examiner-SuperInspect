@@ -174,7 +174,7 @@ C.profile = {
     talents = C.talentKind,
     runes = C.isSoD,
     glyphs = C.isMists,
-    arenaBrackets = (C.isTBC or C.isMists) and { 2, 3, 5 } or (C.isRetail or C.isForever) and { 2, 3 } or {},
+    arenaBrackets = (C.isTBC or C.isMists) and { 2, 3, 5 } or C.isRetail and { 2, 3 } or {},
     soloRated = C.isRetail,
     classicRank = not C.isRetail and not C.isMists,
 }
