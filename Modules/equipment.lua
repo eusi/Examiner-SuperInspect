@@ -179,7 +179,7 @@ local function CreateRow(index)
         self.hover:Show()
         if self.link then
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetHyperlink(self.link)
+            ex:SetGearItemTooltip(GameTooltip, self.id, self.link)
             GameTooltip:Show()
         end
     end)

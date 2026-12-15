@@ -4,6 +4,15 @@ Changes to sAks/eusi's Examiner (SuperInspect) fork, newest first.
 
 Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
 
+## [2.2.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.2.0) - 2026-12-15
+
+- **NEW:** Classic, Expanded (full-size) and Compact talent views, configurable in Settings.
+- **TWEAK:** Clearer talent point indicators across all three views.
+- **TWEAK:** Clearer Settings labels and tooltips.
+- **FIX:** Minor visual fixes to the portrait and Stats screen.
+- **FIX:** Corrected talent tree backgrounds in Forever and Classic.
+- **FIX:** Accurate set counts on Stats and inspected items.
+
 ## [2.1.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.1.0) — 2026-12-12
 
 - **TWEAK:** PvP page rework, with a focus on Forever.

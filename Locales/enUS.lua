@@ -8,6 +8,19 @@
 local _,ns=...;
 if ns.blocked then return; end
 ns.locales.enUS={
+    ["Chooses which modules save data with inspected player profiles."]="Chooses which modules save data with inspected player profiles.",
+    ["Changes the appearance of the Examiner window."]="Changes the appearance of the Examiner window.",
+    ["Chooses where and how navigation buttons appear."]="Chooses where and how navigation buttons appear.",
+    ["Chooses the view shown when you open Talents."]="Chooses the view shown when you open Talents.",
+    ["Changes the font used in Examiner."]="Changes the font used in Examiner.",
+    ["Chooses how the average item level of equipped gear is determined."]="Chooses how the average item level of equipped gear is determined.",
+    ["Style: %s"]="Style: %s",
+    ["Menu: %s"]="Menu: %s",
+    ["Font: %s"]="Font: %s",
+    ["Expanded talent view"]="Expanded",
+    ["Compact talent view"]="Compact",
+    ["Talent view: %s"]="Talent view: %s",
+    ["Click to cycle views. Choose your default in Settings."]="Click to cycle views. Choose your default in Settings.",
     ["Gamepad: Close with B/Circle"]="Gamepad: Close with B/Circle",
     ["Closes Examiner with gamepad B/Circle. Disable if it conflicts with your controller setup."]="Closes Examiner with gamepad B/Circle. Disable if it conflicts with your controller setup.",
     ["Cached character"]="Cached character",

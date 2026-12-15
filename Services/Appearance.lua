@@ -42,6 +42,7 @@ end
 
 -- Recolor only the original blue section labels, tracking reversible changes per region.
 local function PaintLabel(text, palette)
+    if text.examinerOwnTextColor then return end
     local color = {text:GetTextColor()}
     if not C.IsNumber(color[1]) or not C.IsNumber(color[2]) or not C.IsNumber(color[3]) then return end
     local record = labelColors[text]
@@ -58,7 +59,7 @@ local function PaintLabel(text, palette)
     end
 end
 
--- Update section colors after reused statistic rows receive new content.
+-- Apply the selected style to section labels.
 function A.RefreshLabels(frame)
     local ex = ns.ex
     if not ex or not ex.cfg then return end
@@ -242,8 +243,7 @@ function A.PaintButton(button, active, iconMode)
             end
             button.label:ClearAllPoints()
             button.highlight:ClearAllPoints()
-            local nameWidth=math.max(0, button:GetWidth()-16-(button.pointsWidth or 0))
-            if button.fittedNameWidth then nameWidth=math.min(nameWidth,button.fittedNameWidth) end
+            local nameWidth=button.fittedNameWidth or math.max(0, button:GetWidth()-16-(button.pointsWidth or 0))
             if forever then
                 if button.pointLabel then
                     button.label:SetPoint("BOTTOMLEFT", 8, 5)
@@ -360,8 +360,9 @@ function A.UpdateBackground()
     local ex = ns.ex
     if not ex or not ex.cfg then return end
     local forever = A.TexturedStyle()
+    local talentArtwork = ex.legacyTalentBackdrop and ex.legacyTalentBackdrop:IsVisible()
     for _, key in ipairs({"bgTopLeft", "bgTopRight", "bgBottomLeft", "bgBottomRight"}) do
-        ex[key]:SetShown(ex.cfg.showBackground)
+        ex[key]:SetShown(ex.cfg.showBackground and not talentArtwork)
         ex[key]:SetDesaturated(forever)
         ex[key]:SetVertexColor(forever and 0.55 or 1, forever and 0.55 or 1, forever and 0.55 or 1, 1)
     end
@@ -378,14 +379,17 @@ function A.UpdatePortrait()
     local low, high = modern and 0.16 or 0, modern and 0.84 or 1
     ex.portrait:SetTexCoord(low, high, low, high)
     ex.portrait:SetDrawLayer(ex.cfg.style == "classic" and "BACKGROUND" or "ARTWORK", ex.cfg.style == "classic" and 0 or 1)
-    -- Match the native portrait's circular clipping rather than exposing the texture's square corners.
+    -- The Classic frame already covers the portrait edge with its own artwork.
     if A.TexturedStyle() and ex.CreateMaskTexture then
         if not ex.portraitMask then
             ex.portraitMask = ex:CreateMaskTexture(nil, "ARTWORK")
-            ex.portraitMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-            ex.portraitMask:SetPoint("TOPLEFT", ex.portrait, "TOPLEFT", 2, 0)
-            ex.portraitMask:SetPoint("BOTTOMRIGHT", ex.portrait, "BOTTOMRIGHT", -2, 4)
+            ex.portraitMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask",
+                "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         end
+        local nativeClassic = ns.ClassicArt
+        ex.portraitMask:ClearAllPoints()
+        ex.portraitMask:SetPoint("TOPLEFT", ex.portrait, "TOPLEFT", 2, nativeClassic and -2 or 0)
+        ex.portraitMask:SetPoint("BOTTOMRIGHT", ex.portrait, "BOTTOMRIGHT", nativeClassic and -5 or -2, 6)
         if not ex.portraitMaskAttached then
             ex.portrait:AddMaskTexture(ex.portraitMask)
             ex.portraitMaskAttached = true
@@ -548,13 +552,12 @@ function A.Apply()
     ex.title:SetTextColor(unpack(palette and palette.label or {1, 0.82, 0, 1}))
     local config = ex:GetModuleFromToken("Config")
     if config then
-        for _, key in ipairs({"dropDown", "sourceDropDown", "fontDropDown", "styleDropDown", "menuDropDown"}) do
+        for _, key in ipairs({"dropDown", "sourceDropDown", "fontDropDown", "styleDropDown", "menuDropDown", "talentViewDropDown"}) do
             local dropdown = config[key]
             if dropdown then
                 local fill = {0, 0, 0, 1}
                 dropdown.background:SetColorTexture(unpack(fill))
                 dropdown.menuFillColor = fill
-                dropdown.label:SetTextColor(unpack(palette and palette.label or {1, 0.82, 0, 1}))
             end
         end
     end

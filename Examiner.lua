@@ -171,6 +171,12 @@ ex.options = {
         tip = ExaminerNS.L["Shows an Examiner button on the minimap. Drag it to reposition."],
     },
 }
+ExaminerNS.talentViewModes = { "standard", "expanded", "compact" }
+ExaminerNS.talentViewLabels = {
+    standard = ExaminerNS.L["Classic"],
+    expanded = ExaminerNS.L["Expanded talent view"],
+    compact = ExaminerNS.L["Compact talent view"],
+}
 
 -- BINDING NAME
 
@@ -293,6 +299,10 @@ function ex:VARIABLES_LOADED(event)
         cfg.caching = { Core = true, Talents = false, PvP = false, Guild = false, Glyphs = false, Professions = false }
     end
     self.cfg = cfg
+    if not ExaminerNS.talentViewLabels[Compat.Text(cfg.talentView)] then
+        cfg.talentView = cfg.expandTalents == true and "expanded" or "standard"
+    end
+    cfg.expandTalents = nil
     ExaminerNS.Appearance.Normalize(cfg)
     if cfg.itemLevelSource ~= "blizzard" then
         cfg.itemLevelSource = "calculated"
@@ -1191,6 +1201,21 @@ function ex.ItemButton_OnLeave(self)
     gtt:Hide()
 end
 
+-- Prefer a live equipment tooltip so the client can show the inspected unit's set counts.
+function ex:SetGearItemTooltip(tooltip, slot, link)
+    if slot and not self.isCacheEntry and self:ValidateUnit()
+        and (Compat.IsTrue(Compat.Try(UnitIsUnit, self.unit, "player"))
+            or Compat.Safe(Compat.Try(InCombatLockdown)) == false)
+        and Compat.IsTrue(Compat.Try(tooltip.SetInventoryItem, tooltip, self.unit, slot)) then
+        return true
+    end
+    if link then
+        tooltip:SetHyperlink(link)
+        return true
+    end
+    return false
+end
+
 -- Show the equipped item and optional comparison tooltip.
 function ex.ItemButton_OnEnter(self, motion)
     -- INSPECT CURSOR
@@ -1256,16 +1281,8 @@ function ex.ItemButton_OnEnter(self, motion)
         wipe(statTipStats1)
         wipe(statTipStats2)
         gtt:Show()
-    -- SET ITEM FROM UNIT
-    elseif
-        self.id
-        and ex:ValidateUnit()
-        and Compat.InInteractRange(ex.unit, 3)
-        and gtt:SetInventoryItem(ex.unit, self.id)
-    then
-    -- SET ITEM FROM LINK
-    elseif self.link then
-        gtt:SetHyperlink(self.link)
+    -- SHOW THE EQUIPPED ITEM OR ITS LINK
+    elseif ex:SetGearItemTooltip(gtt, self.id, self.link) then
     -- no valid item available, so add text that we can reload cache to get item
     elseif self.realLink then
         gtt:SetText(_G[self.slotName:upper()])

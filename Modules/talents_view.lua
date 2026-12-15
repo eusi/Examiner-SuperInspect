@@ -92,8 +92,34 @@ local shortNames = {
 --                                         Background Artwork                                         --
 --------------------------------------------------------------------------------------------------------
 
+-- Check atlas availability without loading missing artwork.
+local function AtlasExists(atlas)
+    return atlas and (
+        (C_Texture and C.IsTrue(C.Try(C_Texture.GetAtlasExists, atlas)))
+        or C.IsTable(C.Try(C_Texture and C_Texture.GetAtlasInfo or GetAtlasInfo, atlas))
+    )
+end
+
+-- Use class artwork only when the client actually has the atlas.
+function ns.TalentClassArtwork(specID, classToken)
+    local class = foreverClasses[specID] or classToken
+    local atlas = C.IsString(class) and "talent-background-" .. class:lower()
+    if AtlasExists(atlas) then return atlas, "atlas" end
+end
+
 -- Resolve the background texture for a talent tree.
 function ns.TalentBackground(specID, classToken, treeSpecID)
+    if C.isForever then
+        local atlas, kind = ns.TalentClassArtwork(specID, classToken)
+        if atlas then
+            -- Forever uses a single image with the three tree backgrounds side by side.
+            local specs = foreverTrees[foreverClasses[specID] or classToken]
+            for index, tree in ipairs(specs or {}) do
+                if tree == treeSpecID then return atlas, kind, "native-forever", index end
+            end
+            return atlas, kind, "native-forever"
+        end
+    end
     local selected = C.isForever and backgrounds[treeSpecID] and treeSpecID
     local visuals = not selected and ClassTalentUtil and C.Try(ClassTalentUtil.GetVisualsForSpecID, specID)
     local class = C.isForever and (foreverClasses[specID] or classToken)
@@ -102,13 +128,7 @@ function ns.TalentBackground(specID, classToken, treeSpecID)
         or (C.IsTable(visuals) and C.Text(visuals.background))
         or (class and "talent-background-" .. class)
         or (backgrounds[specID] and "talents-background-" .. backgrounds[specID])
-    if
-        atlas
-        and (
-            (C_Texture and C.IsTrue(C.Try(C_Texture.GetAtlasExists, atlas)))
-            or C.IsTable(C.Try(C_Texture and C_Texture.GetAtlasInfo or GetAtlasInfo, atlas))
-        )
-    then
+    if AtlasExists(atlas) then
         return atlas, "atlas"
     end
     if C.isMists then
@@ -154,7 +174,7 @@ function ns.TalentBackground(specID, classToken, treeSpecID)
 end
 
 -- Calculate texture coordinates for the visible background.
-function ns.TalentBackgroundCrop(width, height, imageWidth, imageHeight)
+function ns.TalentBackgroundCrop(width, height, imageWidth, imageHeight, section)
     if
         not C.IsNumber(width)
         or not C.IsNumber(height)
@@ -166,6 +186,23 @@ function ns.TalentBackgroundCrop(width, height, imageWidth, imageHeight)
         or imageHeight <= 0
     then
         return
+    end
+    if section then
+        local sectionWidth = imageWidth / 3
+        local scale = math.max(width / sectionWidth, height / imageHeight)
+        local visibleWidth = width / (sectionWidth * scale)
+        local visibleHeight = height / (imageHeight * scale)
+        local center = section - 0.5
+        return {
+            left = (center - visibleWidth / 2) / 3,
+            right = (center + visibleWidth / 2) / 3,
+            top = (1 - visibleHeight) / 2,
+            bottom = (1 + visibleHeight) / 2,
+            width = width,
+            height = height,
+            scale = scale,
+            scaledWidth = sectionWidth * scale,
+        }
     end
     local scale = height / imageHeight
     local scaledWidth = imageWidth * scale
@@ -183,7 +220,7 @@ function ns.TalentBackgroundCrop(width, height, imageWidth, imageHeight)
 end
 
 -- Apply the tree background without stretching its artwork.
-function ns.ApplyTalentBackground(texture, image, kind, width, height)
+function ns.ApplyTalentBackground(texture, image, kind, width, height, section)
     local info
     if kind == "atlas" then
         texture:SetAtlas(image)
@@ -215,7 +252,7 @@ function ns.ApplyTalentBackground(texture, image, kind, width, height)
             bottomTexCoord = 1,
         }
     end
-    local crop = ns.TalentBackgroundCrop(width, height, info.width, info.height)
+    local crop = ns.TalentBackgroundCrop(width, height, info.width, info.height, section)
     if
         not crop
         or not C.IsNumber(info.leftTexCoord)
@@ -263,7 +300,7 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Arrange Forever talent nodes by tree and tier.
-local function ForeverLayout(panel, width, height)
+local function ForeverLayout(panel, width, height, compact)
     local xs, ys = {}, {}
     for _, node in ipairs(panel.nodes) do
         xs[node.x] = true
@@ -312,11 +349,12 @@ local function ForeverLayout(panel, width, height)
     end
     local xPositions, spanX = Axis(columns, "x")
     local yPositions, spanY = Axis(rows, "y")
+    local pad = compact and 8 or 16
     local size =
-        math.max(1, math.min(32, (width - 16) / (spanX * 1.1 + 1), (height - 16) / (spanY * 1.1 + 1)))
-    local step = 48
+        math.max(1, math.min(compact and 18 or 32, (width - pad) / (spanX * 1.1 + 1), (height - 16) / (spanY * 1.1 + 1)))
+    local step = compact and 32 or 48
     if spanX > 0 then
-        step = math.min(step, (width - 16 - size) / spanX)
+        step = math.min(step, (width - pad - size) / spanX)
     end
     if spanY > 0 then
         step = math.min(step, (height - 16 - size) / spanY)
@@ -335,9 +373,9 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Calculate panel dimensions for the current talent tree.
-function ns.TalentPanelLayout(panel, width, height)
+function ns.TalentPanelLayout(panel, width, height, compact)
     if C.isForever and not panel.role then
-        return ForeverLayout(panel, width, height)
+        return ForeverLayout(panel, width, height, compact)
     end
     if panel.role == "mists" then
         local rowHeight = height / 6
@@ -405,17 +443,18 @@ function ns.TalentPanelLayout(panel, width, height)
     for i, y in ipairs(rows) do
         yIndex[y] = i - 1
     end
+    local pad = compact and 8 or 16
     local size = math.max(
         1,
         math.min(
-            32,
-            (width - 16) / math.max(1, (#columns - 1) * 1.1 + 1, #selectors * 1.4),
+            compact and 18 or 32,
+            (width - pad) / math.max(1, (#columns - 1) * 1.1 + 1, #selectors * 1.4),
             (height - 16) / math.max(1, (#rows - 1) * 1.1 + 1 + (#selectors > 0 and 1.8 or 0))
         )
     )
     local selectorHeight = #selectors > 0 and size * 1.8 or 0
-    local stepX = #columns > 1 and math.min(48, (width - 16 - size) / (#columns - 1)) or 0
-    local stepY = #rows > 1 and math.min(48, (height - 16 - size - selectorHeight) / (#rows - 1)) or 0
+    local stepX = #columns > 1 and math.min(compact and 26 or 48, (width - pad - size) / (#columns - 1)) or 0
+    local stepY = #rows > 1 and math.min(compact and 32 or 48, (height - 16 - size - selectorHeight) / (#rows - 1)) or 0
     local rawW = math.max(1, #columns - 1) * stepX + size
     local rawH = math.max(0, #rows - 1) * stepY + size + selectorHeight
     local left = (width - rawW) / 2
@@ -474,6 +513,7 @@ function ns.TalentTabs(data, classToken)
                         fullName = role == "spec" and (SPECIALIZATION or ns.L.Specialization) or nil,
                         role = role,
                         nodes = panel.nodes,
+                        compactPoints = ns.Talents.Points(panel, data.state == "ready", true),
                         disabled = locked or (role == "hero" and #panel.nodes == 0),
                         reason = locked and ns.F("Hero talents unlock at level %d.", data.heroRequiredLevel)
                             or nil,
@@ -519,9 +559,13 @@ function ns.TalentTabs(data, classToken)
         for index, tree in ipairs(data.trees or {}) do
             local name = tree.name
             local fullName, treeSpecID, points, labelName = tree.name, nil, nil, nil
+            local icon = tree.icon
             if C.isForever then
-                local specs = foreverTrees[foreverClasses[data.specID] or classToken]
+                local class = foreverClasses[data.specID] or classToken
+                local specs = foreverTrees[class]
                 treeSpecID = specs and specs[index]
+                local fallbacks = C.IsTable(LFF_FOREVER_SPECS) and LFF_FOREVER_SPECS[class]
+                icon = C.Icon(icon) or (fallbacks and fallbacks[index] and fallbacks[index].icon)
                 local label = shortNames[treeSpecID]
                 if label then
                     name = ns.L[label]
@@ -541,7 +585,7 @@ function ns.TalentTabs(data, classToken)
                 labelName = labelName,
                 points = points,
                 backgroundSpecID = treeSpecID,
-                icon = tree.icon,
+                icon = icon,
                 role = tree.role,
                 nodes = tree.nodes,
             }
@@ -617,6 +661,56 @@ end
 --                                            Tree Display                                            --
 --------------------------------------------------------------------------------------------------------
 
+local roundedTalentIcon = ns.assetPath .. "Textures\\TalentIconMask.tga"
+
+-- Release the ranked icon styling when a pooled button displays a different type of slot.
+local function HideTalentRankBorder(button)
+    if button.talentBorder then button.talentBorder:Hide() end
+    if button.talentIconMasked then
+        button.icon:RemoveMaskTexture(button.talentIconMask)
+        button.talentIconMasked = false
+    end
+end
+
+-- Show the learned rank and use the same color for the label and icon border.
+function ns.SetTalentRank(button, rank, maxRank, size)
+    local icon, label = button.icon, button.rank
+    local border = button.talentBorder
+    if not border then
+        border = button:CreateTexture(nil, "BACKGROUND")
+        border:SetTexture(roundedTalentIcon)
+        border:SetAllPoints(button)
+        button.talentBorder = border
+        local mask = button:CreateMaskTexture(nil, "ARTWORK")
+        mask:SetTexture(roundedTalentIcon, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(icon)
+        button.talentIconMask = mask
+    end
+    if not button.talentIconMasked then
+        icon:AddMaskTexture(button.talentIconMask)
+        button.talentIconMasked = true
+    end
+    -- Keep the rounded outline inside the button and leave room for small icons.
+    local inset = math.min(1, size / 12)
+    icon:ClearAllPoints()
+    icon:SetPoint("TOPLEFT", button, "TOPLEFT", inset, -inset)
+    icon:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -inset, inset)
+
+    local learned = rank > 0
+    icon:SetDesaturated(not learned)
+    border:SetShown(learned)
+    label:SetShown(learned)
+    if learned then
+        local r, g, b = 0, 1, 0
+        if rank >= maxRank then r, g, b = 1, 0.82, 0 end
+        border:SetVertexColor(r, g, b, 1)
+        label:SetTextColor(r, g, b)
+        label:SetFormattedText("%d/%d", rank, maxRank)
+    else
+        label:SetText("")
+    end
+end
+
 -- Draw Mists' six native row bands with named choices and full-cell selections.
 local function DrawMistsRows(mod, tree, canvas, width, height, Button, zoom)
     local layout = ns.TalentPanelLayout(tree, width, height)
@@ -665,10 +759,12 @@ local function DrawMistsRows(mod, tree, canvas, width, height, Button, zoom)
         button.icon:SetSize(size, size)
         ns.SetTalentIcon(button.icon, node.entry)
         button.icon:SetDesaturated(node.rank == 0 or node.locked)
+        HideTalentRankBorder(button)
         button.border:ClearAllPoints()
         button.border:SetPoint("CENTER", button.icon)
         button.border:SetSize(size * 1.65, size * 1.65)
         button.border:SetVertexColor(0.5, 0.5, 0.5)
+        button.border:Show()
         button.rank:SetText("")
         button.rank:Hide()
         if not button.mistsName then
@@ -701,7 +797,7 @@ local function DrawMistsRows(mod, tree, canvas, width, height, Button, zoom)
 end
 
 -- Position talent nodes, ranks and dependency connections.
-function ns.DrawTalentTree(mod, tree, canvas, width, height, Button, lines, zoom)
+function ns.DrawTalentTree(mod, tree, canvas, width, height, Button, lines, zoom, compact)
     mod.renderedTreeKey = tree.key
     mod.renderedNodeIDs = {}
     zoom = zoom or 1
@@ -709,7 +805,7 @@ function ns.DrawTalentTree(mod, tree, canvas, width, height, Button, lines, zoom
         DrawMistsRows(mod, tree, canvas, width, height, Button, zoom)
         return
     end
-    local layout = ns.TalentPanelLayout(tree, width, height)
+    local layout = ns.TalentPanelLayout(tree, width, height, compact)
     local size, fit = layout.size * zoom, layout.fit * zoom
     canvas:SetSize(width * zoom, height * zoom)
     local byID = {}
@@ -743,19 +839,26 @@ function ns.DrawTalentTree(mod, tree, canvas, width, height, Button, lines, zoom
         local button = Button(index)
         button.node = node
         button:SetSize(size, size)
-        button.border:SetSize(size * 1.65, size * 1.65)
-        button.rank:SetFont(GameFontNormalSmall:GetFont(), math.max(8, math.min(12, 12 * fit)), "OUTLINE")
-        button.rank:SetText((node.pvp or node.glyph) and "" or node.rank .. "/" .. node.max)
+        button.rank:SetFont(GameFontNormalSmall:GetFont(), compact and 8 or math.max(8, math.min(12, 12 * fit)), "OUTLINE")
         local position = layout.positions[node.id]
         button:ClearAllPoints()
         button:SetPoint("TOPLEFT", position.x * zoom, -position.y * zoom)
         ns.SetTalentIcon(button.icon, node.entry)
-        button.icon:SetDesaturated(node.rank == 0)
-        button.border:SetVertexColor(
-            node.rank > 0 and 1 or 0.45,
-            node.rank > 0 and 0.82 or 0.45,
-            node.rank > 0 and 0 or 0.45
-        )
+        if node.pvp or node.glyph then
+            local learned = node.rank > 0
+            HideTalentRankBorder(button)
+            button.icon:ClearAllPoints()
+            button.icon:SetAllPoints(button)
+            button.icon:SetDesaturated(not learned)
+            local borderSize = size * (compact and 1.2 or 1.65)
+            button.border:SetSize(borderSize, borderSize)
+            button.border:Show()
+            button.border:SetVertexColor(learned and 1 or 0.45, learned and 0.82 or 0.45, learned and 0 or 0.45)
+            button.rank:Hide()
+        else
+            button.border:Hide()
+            ns.SetTalentRank(button, node.rank, node.max, size)
+        end
         button:Show()
         byID[node.id] = button
         mod.renderedNodeIDs[node.id] = true
@@ -771,7 +874,7 @@ function ns.DrawTalentTree(mod, tree, canvas, width, height, Button, lines, zoom
                         line = canvas:CreateLine(nil, "BACKGROUND")
                         lines[lineIndex] = line
                     end
-                    line:SetThickness(2)
+                    line:SetThickness(compact and 1 or 2)
                     line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
                     line:SetStartPoint("CENTER", byID[node.id], 0, 0)
                     line:SetEndPoint("CENTER", byID[target], 0, 0)

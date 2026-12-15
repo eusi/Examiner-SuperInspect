@@ -124,19 +124,11 @@ function A.UpdatePortrait()
     originalPortrait()
     if not ex.cfg then return end
     local textured = A.TexturedStyle()
-    if textured and ex.portraitMask then
-        -- Use the same wrapping and clipping as the native Classic PortraitFrame.
-        ex.portraitMask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask",
-            "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-        ex.portraitMask:ClearAllPoints()
-        ex.portraitMask:SetPoint("TOPLEFT", ex.portrait, "TOPLEFT", 2, -2)
-        ex.portraitMask:SetPoint("BOTTOMRIGHT", ex.portrait, "BOTTOMRIGHT", -5, 4)
-        if not S.portraitFill then
-            local fill = ex:CreateTexture(nil, "ARTWORK", nil, 0)
-            fill:SetAllPoints(ex.portrait); fill:SetColorTexture(0, 0, 0, 1)
-            fill:AddMaskTexture(ex.portraitMask)
-            S.portraitFill = fill
-        end
+    if textured and ex.portraitMask and not S.portraitFill then
+        local fill = ex:CreateTexture(nil, "ARTWORK", nil, 0)
+        fill:SetAllPoints(ex.portrait); fill:SetColorTexture(0, 0, 0, 1)
+        fill:AddMaskTexture(ex.portraitMask)
+        S.portraitFill = fill
     end
     if S.portraitFill then S.portraitFill:SetShown(textured) end
 end

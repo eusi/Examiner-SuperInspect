@@ -39,10 +39,9 @@ local activeTab = 1
 mod.treeTabs = {}
 local activeSpec
 local isInspect
-local arrowIndex, branchIndex
 local points = {}
-local BRANCH_ARRAY = {}
 local cached
+local expanded
 -- Read the number of available talent groups.
 local function GroupCount()
     local count = C.Number(C.Try(GetNumTalentGroups, isInspect))
@@ -101,20 +100,11 @@ end
 -- Read prerequisite positions for a legacy talent.
 local function ReadPrereqs(tab, index)
     if cached then
-        return unpack(cached.trees[tab].nodes[index].prereqs)
+        return unpack(cached.trees[tab].nodes[index].prereqs or {})
     end
     local values = { C.Try(GetTalentPrereqs, tab, index, isInspect, false, activeSpec) }
     if C.IsNumber(values[1]) and C.IsNumber(values[2]) then
         return unpack(values)
-    end
-end
-
--- INIT TALENT BRANCHES
-
-for tier = 1, MAX_NUM_TALENT_TIERS do
-    BRANCH_ARRAY[tier] = {}
-    for column = 1, NUM_TALENT_COLUMNS do
-        BRANCH_ARRAY[tier][column] = {}
     end
 end
 
@@ -210,6 +200,9 @@ end
 function mod:OnClearInspect()
     cached = nil
     self:HasData(nil)
+    if expanded then
+        expanded:ClearContent(self.transitionPending)
+    end
     self.talentSpec, self.talentPoints = nil, nil
     if not self.transitionPending then self.details:Clear() end
 end
@@ -290,9 +283,10 @@ end
 local function TalentButton_OnClick(self, button)
     local editBox = ChatEdit_GetActiveWindow()
     if (IsModifiedClick("CHATLINK")) and editBox and (editBox:IsVisible()) then
-        local node = cached and cached.trees[activeTab] and cached.trees[activeTab].nodes[self.id]
+        local tab = self.treeIndex
+        local node = cached and cached.trees[tab] and cached.trees[tab].nodes[self.id]
         local link = node and node.link
-            or (not cached and C.Try(GetTalentLink, activeTab, self.id, isInspect, false, activeSpec))
+            or (not cached and C.Try(GetTalentLink, tab, self.id, isInspect, false, activeSpec))
         if C.IsString(link) then
             editBox:Insert(link)
         end
@@ -301,11 +295,10 @@ end
 
 -- Show the inspected talent rank and spell tooltip.
 local function TalentButton_OnEnter(self, motion)
+    local tab = self.treeIndex
+    if not tab then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    if activeTab == nil then
-        return
-    end
-    local node = cached and cached.trees[activeTab] and cached.trees[activeTab].nodes[self.id]
+    local node = cached and cached.trees[tab] and cached.trees[tab].nodes[self.id]
     if cached then
         if node and node.link then
             GameTooltip:SetHyperlink(node.link)
@@ -319,16 +312,21 @@ local function TalentButton_OnEnter(self, motion)
     then
         GameTooltip:SetTalent(self.talentID, isInspect or false, false, activeSpec)
     else
-        GameTooltip:SetTalent(activeTab, self.id, isInspect, false, activeSpec)
+        GameTooltip:SetTalent(tab, self.id, isInspect, false, activeSpec)
     end
     GameTooltip:Show()
 end
 
 -- Create a legacy talent button with a rank overlay.
-local function CreateTalentButton(parent, index)
+local function SizeTalentButton(btn, scale)
+    if btn.talentScale == scale then return end
+    btn.talentScale = scale
+    btn:SetSize(37 * scale, 37 * scale)
+    btn.rankBorder:SetSize(32 * scale, 32 * scale)
+end
+
+local function CreateTalentButton(parent, index, compact)
     local btn = CreateFrame("Button", nil, parent)
-    btn:SetWidth(37)
-    btn:SetHeight(37)
     btn:SetScript("OnClick", TalentButton_OnClick)
     btn:SetScript("OnEnter", TalentButton_OnEnter)
     btn:SetScript("OnLeave", ex.HideGTT)
@@ -336,30 +334,15 @@ local function CreateTalentButton(parent, index)
     btn.id = index
 
     btn.icon = btn:CreateTexture(nil, "BORDER")
-    btn.icon:SetPoint("TOPLEFT", 1, -1)
-    btn.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-
-    btn.slot = btn:CreateTexture(nil, "BACKGROUND")
-    btn.slot:SetTexture("Interface\\Buttons\\UI-EmptySlot-White")
-    btn.slot:SetWidth(64)
-    btn.slot:SetHeight(64)
-    btn.slot:SetPoint("CENTER")
 
     btn.rankBorder = btn:CreateTexture(nil, "OVERLAY")
     btn.rankBorder:SetTexture("Interface\\TalentFrame\\TalentFrame-RankBorder")
-    btn.rankBorder:SetWidth(32)
-    btn.rankBorder:SetHeight(32)
     btn.rankBorder:SetPoint("CENTER", btn, "BOTTOMRIGHT")
-
-    btn.goldBorder = btn:CreateTexture(nil, "ARTWORK")
-    btn.goldBorder:SetTexture("Interface\\TalentFrame\\TalentFrame-Parts")
-    btn.goldBorder:SetTexCoord(0.40625000, 0.57812500, 0.68359375, 0.76953125)
-    btn.goldBorder:SetWidth(56)
-    btn.goldBorder:SetHeight(56)
-    btn.goldBorder:SetPoint("CENTER")
 
     btn.rank = ExaminerNS.Fonts.Create(btn, nil, "OVERLAY", "GameFontNormalSmall")
     btn.rank:SetPoint("CENTER", btn.rankBorder, 0, 1)
+    if compact then btn.rank:SetFont(GameFontNormalSmall:GetFont(), 8, "OUTLINE") end
+    SizeTalentButton(btn, 1)
 
     return btn
 end
@@ -371,16 +354,17 @@ end
 
 -- Show the talent tree in place of the character model.
 local function OnShow(self)
+    expanded:Begin()
     mod:UpdateTalents()
     ex.model:Hide()
     ex.details:Hide()
     ExaminerNS.Roles.Update()
     ex.guild:Hide()
-    ex:ShowBackground(true)
 end
 
 -- Restore the model and player labels after leaving the talent tree.
 local function OnHide(self)
+    if ex.legacyTalentBackdrop then ex.legacyTalentBackdrop:Hide() end
     ex.model:Show()
     ex.details:Show()
     ExaminerNS.Roles.Update()
@@ -409,6 +393,7 @@ function mod:OnLayoutChanged(extra)
     sc:ClearAllPoints()
     sc:SetPoint("TOPLEFT", ex.model, 0, -2)
     sc:SetPoint("BOTTOMRIGHT", ex.model, -25, 25 - extra)
+    if self.page:IsShown() then self:UpdateTalents() end
 end
 
 -- SCROLL CHILD FRAME
@@ -417,6 +402,26 @@ local scf = CreateFrame("Frame", "ExaminerScrollChildFrame")
 scf:SetWidth(320)
 scf:SetHeight(1)
 sc:SetScrollChild(scf)
+
+local expandedCanvas = CreateFrame("Frame", nil, mod.page)
+expandedCanvas:SetPoint("TOPLEFT", sc, "TOPLEFT")
+expandedCanvas:SetPoint("BOTTOMRIGHT", ex.model, "BOTTOMRIGHT", -4, 25)
+expandedCanvas:Hide()
+local expandedButtons = {}
+
+expanded = ExaminerNS.CreateExpandedTalents(mod.page, function() mod:UpdateTalents() end, 0)
+local treeIcon = mod.page:CreateTexture(nil, "ARTWORK")
+local TREE_ICON_SIZE, TREE_ICON_GAP = 16, 3
+treeIcon:SetSize(TREE_ICON_SIZE, TREE_ICON_SIZE)
+treeIcon:SetPoint("BOTTOMLEFT", sc, "TOPLEFT", 8, TREE_ICON_GAP)
+treeIcon:Hide()
+local treeTitle = ExaminerNS.Fonts.Create(mod.page, nil, "OVERLAY", "GameFontNormalSmall")
+treeTitle:SetPoint("BOTTOMLEFT", treeIcon, "BOTTOMRIGHT", 4, 0)
+treeTitle:SetPoint("BOTTOMRIGHT", sc, "TOPRIGHT", 0, 3)
+treeTitle:SetJustifyH("LEFT")
+treeTitle:SetHeight(TREE_ICON_SIZE)
+treeTitle:SetJustifyV("MIDDLE")
+treeTitle:Hide()
 
 -- TALENT TABS
 
@@ -437,119 +442,90 @@ ex.selectedTab = 1
 PanelTemplates_SetNumTabs(ex, 3)
 PanelTemplates_UpdateTabs(ex)
 
--- Create buttons before the arrow overlay to preserve their frame ordering.
 local talentBtns = {}
 mod.talentButtons = talentBtns
 for i = 1, 40 do
     talentBtns[i] = CreateTalentButton(scf, i)
 end
 
--- Draw arrows above talent buttons.
-local af = CreateFrame("Frame", nil, scf)
-af:SetAllPoints()
-
--- TALENT WIDGETS
-
-local branches = setmetatable({}, {
-    -- Create and retain a missing talent connector texture.
-    __index = function(t, k)
-        t[k] = scf:CreateTexture(nil, "BACKGROUND", "TalentBranchTemplate")
-        return t[k]
-    end,
-})
-local arrows = setmetatable({}, {
-    -- Create and retain a missing talent connector texture.
-    __index = function(t, k)
-        t[k] = af:CreateTexture(nil, "OVERLAY", "TalentArrowTemplate")
-        return t[k]
-    end,
-})
-
-
 --------------------------------------------------------------------------------------------------------
 --                                     Tree Connections And Data                                      --
 --------------------------------------------------------------------------------------------------------
 
--- Place a talent dependency branch segment.
-local function SetBranchTexture(coords, x, y)
-    local branch = branches[branchIndex]
-    branch:SetTexCoord(unpack(coords))
-    branch:SetPoint("TOPLEFT", x, y)
-    branch:Show()
-    branchIndex = (branchIndex + 1)
+-- Place a segment behind the talent buttons, reusing lines when the tree changes.
+local function PlacePrereqLine(canvas, index, active, width, x1, y1, x2, y2)
+    if x1 == x2 and y1 == y2 then return index end
+    local lines = canvas.prereqLines
+    local line = lines[index]
+    if not line then
+        line = canvas:CreateLine(nil, "BACKGROUND")
+        lines[index] = line
+    end
+    if active then line:SetColorTexture(0.94, 0.73, 0.32, 0.9)
+    else line:SetColorTexture(0.63, 0.61, 0.57, 0.72) end
+    line:SetThickness(width)
+    line:SetStartPoint("TOPLEFT", canvas, x1, y1)
+    line:SetEndPoint("TOPLEFT", canvas, x2, y2)
+    line:Show()
+    return index + 1
 end
 
--- Place an arrow between dependent talents.
-local function SetArrowTexture(coords, x, y)
-    local arrow = arrows[arrowIndex]
-    arrow:SetTexCoord(unpack(coords))
-    arrow:SetPoint("TOPLEFT", x, y)
-    arrow:Show()
-    arrowIndex = (arrowIndex + 1)
+local function DrawPrerequisite(canvas, index, source, target, prerequisiteMet, grid)
+    local x1, y1, x2, y2 = source.talentX, source.talentY, target.talentX, target.talentY
+    local active = prerequisiteMet or source.talentRank >= source.talentMax
+    local half = grid.size / 2
+    local thickness = grid.compact and 1 or 2
+    local arrow = grid.compact and 2 or 4
+    if y1 == y2 then
+        local direction = x1 < x2 and 1 or -1
+        local start, tip = x1 + half * direction, x2 - half * direction
+        if math.abs(tip - start) < 1 then return index end
+        arrow = math.min(arrow, math.abs(tip - start) / 2)
+        index = PlacePrereqLine(canvas, index, active, thickness, start, y1, tip, y2)
+        index = PlacePrereqLine(canvas, index, active, thickness, tip - arrow * direction, y2 + arrow / 2, tip, y2)
+        return PlacePrereqLine(canvas, index, active, thickness, tip - arrow * direction, y2 - arrow / 2, tip, y2)
+    end
+    if y1 < y2 then return index end
+    local start, tip = y1 - half, y2 + half
+    local gap = grid.stepY - grid.size
+    if gap < 1 then return index end
+    arrow = math.min(arrow, gap / 2)
+    if x1 ~= x2 then
+        local upper, lower = start - gap / 2, tip + gap / 2
+        local lane = x2 + (x1 < x2 and -1 or 1) * grid.stepX / 2
+        index = PlacePrereqLine(canvas, index, active, thickness, x1, start, x1, upper)
+        index = PlacePrereqLine(canvas, index, active, thickness, x1, upper, lane, upper)
+        index = PlacePrereqLine(canvas, index, active, thickness, lane, upper, lane, lower)
+        index = PlacePrereqLine(canvas, index, active, thickness, lane, lower, x2, lower)
+        start = lower
+    end
+    index = PlacePrereqLine(canvas, index, active, thickness, x2, start, x2, tip)
+    index = PlacePrereqLine(canvas, index, active, thickness, x2 - arrow / 2, tip + arrow, x2, tip)
+    return PlacePrereqLine(canvas, index, active, thickness, x2 + arrow / 2, tip + arrow, x2, tip)
 end
 
--- Build connecting lines for legacy talent prerequisites.
-local function CalculateBranchLines(tier, column, rank, ...)
-    local type = (rank > 0 and 1 or -1)
-    for i = 1, select("#", ...), 4 do
-        local preTier, preColumn = select(i, ...)
-        local left = min(preColumn, column)
-        local right = max(preColumn, column)
-        -- SAME COLUMN
-
-        if preColumn == column then
-            for i = preTier, tier - 1 do
-                BRANCH_ARRAY[i][column].down = type
-                if i + 1 <= tier - 1 then
-                    BRANCH_ARRAY[i + 1][column].up = type
+local function DrawPrerequisites(canvas, treeIndex, nodes, buttons, numTalents, grid)
+    if not canvas.CreateLine then return end
+    canvas.prereqLines = canvas.prereqLines or {}
+    local lineIndex = 1
+    for i = 1, numTalents do
+        local button = buttons[i]
+        if button:IsShown() then
+            local prereqs = { ReadPrereqs(treeIndex, i) }
+            for j = 1, #prereqs, 4 do
+                local tier, column = prereqs[j], prereqs[j + 1]
+                local source = C.IsNumber(tier) and C.IsNumber(column) and nodes[(tier - 1) * NUM_TALENT_COLUMNS + column]
+                if source and source ~= button then
+                    lineIndex = DrawPrerequisite(canvas, lineIndex, source, button, C.IsTrue(prereqs[j + 2]), grid)
                 end
-            end
-            BRANCH_ARRAY[tier][column].topArrow = type
-        -- SAME TIER
-
-        elseif preTier == tier then
-            for i = left, right - 1 do
-                BRANCH_ARRAY[tier][i].right = type
-                BRANCH_ARRAY[tier][i + 1].left = type
-            end
-            BRANCH_ARRAY[tier][column][preColumn < column and "leftArrow" or "rightArrow"] = type
-        -- DIAGONAL
-
-        else
-            local blocked
-            for i = preTier, tier - 1 do
-                if BRANCH_ARRAY[i][column].id then
-                    blocked = true
-                    ExaminerNS.Record("talent-layout", "blocked path " .. tier .. " x " .. i)
-                    break
-                end
-            end
-            -- Route around the intervening talent.
-            if blocked then
-                for i = preTier, tier - 1 do
-                    BRANCH_ARRAY[i][column].up = type
-                    BRANCH_ARRAY[i + 1][column].down = type
-                end
-                BRANCH_ARRAY[tier][column][preColumn < column and "leftArrow" or "rightArrow"] = type
-            -- LEFT/RIGHT CONNECTION
-
-            else
-                for i = preTier, tier - 1 do
-                    BRANCH_ARRAY[i][column].down = type
-                    BRANCH_ARRAY[i + 1][column].up = type
-                end
-                for i = left, right - 1 do
-                    BRANCH_ARRAY[preTier][i].right = type
-                    BRANCH_ARRAY[preTier][i + 1].left = type
-                end
-                BRANCH_ARRAY[tier][column].topArrow = type
             end
         end
     end
+    for i = lineIndex, #canvas.prereqLines do canvas.prereqLines[i]:Hide() end
 end
 
 -- Populate legacy talent buttons and dependency lines.
-ExaminerNS.UITransitions.RegisterPage(mod, {mod.page}, function() mod:InitTalents() end,
+ExaminerNS.UITransitions.RegisterPage(mod, expanded.transitionRegions, function() mod:InitTalents() end,
     {ex.bgTopLeft, ex.bgTopRight, ex.bgBottomLeft, ex.bgBottomRight})
 function mod:InitTalents()
     activeSpec = SelectedGroup()
@@ -605,129 +581,220 @@ function mod:InitTalents()
     self.talentPoints = talentPoints
 end
 
--- Refresh talent ranks for the selected inspected group.
-function mod:UpdateTalents()
-    if ExaminerNS.UITransitions.DeferPage(self, self.hasData) then return end
-    activeSpec = SelectedGroup()
-    activeTab = math.min(activeTab, math.max(1, TabCount()))
-    for _, button in ipairs(talentBtns) do
-        button:Hide()
-    end
-    -- These pools allocate on indexed access; ipairs would keep creating entries.
-    for i = 1, #branches do
-        branches[i]:Hide()
-    end
-    for i = 1, #arrows do
-        arrows[i]:Hide()
-    end
-    if not self.hasData then
-        for i = 1, 3 do
-            _G["ExaminerTab" .. i]:Hide()
-        end
-        sc:Hide()
-        return
-    end
-
-    sc:Show()
-    for i = 1, 3 do
-        _G["ExaminerTab" .. i]:SetShown(i <= TabCount())
-    end
-    -- UPDATE TABS
-
-    for i = 1, TabCount() do
-        local tab = _G["ExaminerTab" .. i]
-        local tabName, icon, pointsSpent, background = ReadTab(i)
-        if background and i == activeTab then
-            ex:SetBackgroundTexture("Interface\\TalentFrame\\" .. background .. "-")
-        end
-        if pointsSpent == nil then
-            pointsSpent = 0
-        end
-        if tabName == nil then
-            tabName = ""
-        end
-        tab:SetFormattedText("%s |cff00ff00%d", tabName, pointsSpent)
-        PanelTemplates_TabResize(tab, -18)
-        ExaminerNS.Appearance.TalentTab(tab, i == activeTab)
-    end
-    -- RESET PREREQ
-
-    arrowIndex = 1
-    branchIndex = 1
-    for tier = 1, MAX_NUM_TALENT_TIERS do
-        for column = 1, NUM_TALENT_COLUMNS do
-            wipe(BRANCH_ARRAY[tier][column])
-        end
-    end
-    -- TALENTS
-
-    if activeTab == nil then
-        return
-    end
-    local numTalents = TalentCount(activeTab)
-    if not numTalents or numTalents <= 0 then
-        return
-    end
-
+-- Render the same button grid for the primary and additional talent trees.
+local standardGrid = {size = 37, left = 35, top = 20, stepX = 63, stepY = 63}
+local function DrawTree(treeIndex, viewport, canvas, buttons, grid)
+    local positions = grid or standardGrid
+    local nodes = {}
+    local numTalents = TalentCount(treeIndex)
+    local contentHeight = viewport:GetHeight()
     for i = 1, numTalents do
-        local name, iconTexture, tier, column, rank, maxRank, meetsPrereq, previewRank, meetsPreviewPrereq, isExceptional, goldBorder, talentID =
-            ReadTalent(activeTab, i)
-        local btn = talentBtns[i]
-        btn.talentID, btn.talentName = talentID, name
+        local name, iconTexture, tier, column, rank, maxRank, _, _, _, _, _, talentID =
+            ReadTalent(treeIndex, i)
+        local btn = buttons[i]
+        if not btn then
+            btn = CreateTalentButton(canvas, i, grid and grid.compact)
+            buttons[i] = btn
+        end
+        SizeTalentButton(btn, positions.size / 37)
+        btn.talentID, btn.talentName, btn.treeIndex = talentID, name, treeIndex
         if
             not name
-            or not BRANCH_ARRAY[tier]
-            or not BRANCH_ARRAY[tier][column]
+            or not C.IsNumber(tier) or tier < 1 or tier > MAX_NUM_TALENT_TIERS
+            or not C.IsNumber(column) or column < 1 or column > NUM_TALENT_COLUMNS
             or not C.IsNumber(rank)
             or not C.IsNumber(maxRank)
         then
             btn:Hide()
         else
-            BRANCH_ARRAY[tier][column].id = i
-            CalculateBranchLines(tier, column, rank, ReadPrereqs(activeTab, i))
-
+            contentHeight = math.max(contentHeight, (tier - 1) * 63 + 70)
+            local x = (column - 1) * positions.stepX + positions.left
+            local y = (tier - 1) * -positions.stepY - positions.top
+            local half = positions.size / 2
+            btn.talentX, btn.talentY = x + half, y - half
+            btn.talentRank, btn.talentMax = rank, maxRank
+            nodes[(tier - 1) * NUM_TALENT_COLUMNS + column] = btn
             btn:Show()
             btn:ClearAllPoints()
-            btn:SetPoint("TOPLEFT", (column - 1) * 63 + 35, (tier - 1) * -63 - 20)
+            btn:SetPoint("TOPLEFT", x, y)
             btn.icon:SetTexture(iconTexture)
             btn.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 
-            if isExceptional then
-                btn.goldBorder:Show()
-            else
-                btn.goldBorder:Hide()
-            end
-
-            if rank == 0 then
-                btn.icon:SetDesaturated(true)
-                btn.goldBorder:SetDesaturated(true)
-                btn.rankBorder:Hide()
-                btn.rank:Hide()
-                btn.slot:SetVertexColor(0.5, 0.5, 0.5)
-            else
-                btn.icon:SetDesaturated(false)
-                btn.goldBorder:SetDesaturated(false)
-                btn.rankBorder:Show()
-                btn.rank:Show()
-                btn.rank:SetText(rank)
-                if rank < maxRank then
-                    btn.slot:SetVertexColor(0.1, 1, 0.1)
-                    btn.rank:SetTextColor(0, 1, 0)
-                else
-                    btn.slot:SetVertexColor(1, 0.82, 0)
-                    btn.rank:SetTextColor(1, 0.82, 0)
-                end
-            end
+            ExaminerNS.SetTalentRank(btn, rank, maxRank, btn:GetWidth())
+            btn.rankBorder:SetShown(rank > 0)
         end
     end
 
-    for i = numTalents + 1, #talentBtns do
-        talentBtns[i]:Hide()
+    for i = numTalents + 1, #buttons do
+        buttons[i]:Hide()
     end
-    for i = branchIndex, #branches do
-        branches[i]:Hide()
+    DrawPrerequisites(canvas, treeIndex, nodes, buttons, numTalents, positions)
+    if not grid then
+        canvas:SetHeight(math.max(1, contentHeight))
+        if viewport:GetVerticalScroll() > viewport:GetVerticalScrollRange() then
+            viewport:SetVerticalScroll(viewport:GetVerticalScrollRange())
+        end
     end
-    for i = arrowIndex, #arrows do
-        arrows[i]:Hide()
+end
+
+-- Fit all occupied talent tiers without changing their order or requiring a scrollbar.
+local function FitTalentGrid(width, height, occupiedTiers, compact)
+    local columns = math.max(1, NUM_TALENT_COLUMNS - 1)
+    local rows = math.max(1, occupiedTiers - 1)
+    local top = compact and 17 or 11
+    local vertical = height - top - 8
+    local horizontal = width - (compact and 4 or 18)
+    local size = math.max(1, math.min(compact and 16 or 30,
+        horizontal / (columns * 1.25 + 1.4), vertical / (rows * 1.35 + 1.55)))
+    local stepX = math.min(compact and 28 or 52, (horizontal - size * 1.4) / columns)
+    local stepY = math.min(compact and 39 or 54, (vertical - size * 1.55) / rows)
+    return {
+        compact = compact, top = top, size = size, stepX = stepX, stepY = stepY,
+        left = (width - columns * stepX - size) / 2,
+    }
+end
+
+-- Keep talent artwork in color on a surface shared by all three legacy views.
+local function DrawTalentBackdrop(image, raised, classArtwork)
+    local backdrop = ex.legacyTalentBackdrop
+    if not backdrop then
+        backdrop = CreateFrame("Frame", nil, ex)
+        backdrop:SetFrameLevel(math.max(0, mod.page:GetFrameLevel() - 1))
+        backdrop:EnableMouse(false)
+        local mask = backdrop:CreateMaskTexture(nil, "ARTWORK")
+        mask:SetTexture(ExaminerNS.assetPath .. "Textures\\TalentHeaderPortraitMask.tga", "CLAMP", "CLAMP")
+        mask:SetPoint("CENTER", ex.portrait, "CENTER")
+        backdrop.portraitMask = mask
+        ex.legacyTalentBackdrop = backdrop
     end
+    local bounds = ex.styleSkin and ex.styleSkin.bounds or ex
+    local inset = cfg.style == "modern" and 1 or 5
+    local top = cfg.style == "modern" and 27 or 21
+    backdrop:ClearAllPoints()
+    if raised then backdrop:SetPoint("TOPLEFT", bounds, "TOPLEFT", inset, -top)
+    else backdrop:SetPoint("TOPLEFT", ex.model, "TOPLEFT") end
+    backdrop:SetPoint("BOTTOMRIGHT", bounds, "BOTTOMRIGHT", -inset, inset)
+    local clearance = ex.portrait:GetWidth() + 24
+    backdrop.portraitMask:SetSize(clearance, clearance)
+    local width, height = backdrop:GetWidth(), backdrop:GetHeight()
+    if width <= 0 then width = ex.model:GetWidth() end
+    if height <= 0 then height = ex.model:GetHeight() + (raised and 38 or 0) end
+    local crop
+    if classArtwork then
+        if not backdrop.classArt then
+            backdrop.classArt = backdrop:CreateTexture(nil, "ARTWORK")
+            backdrop.classArt:AddMaskTexture(backdrop.portraitMask)
+        end
+        crop = ExaminerNS.ApplyTalentBackground(backdrop.classArt, classArtwork, "atlas", width, height)
+    end
+    local showClass = crop ~= nil and crop.width == width
+    if backdrop.classArt then backdrop.classArt:SetShown(showClass) end
+    if showClass then
+        for _, tile in ipairs(backdrop.tiles or {}) do tile:Hide() end
+    else
+        ExaminerNS.DrawLegacyTalentArtwork(backdrop, image, width, height, backdrop.portraitMask)
+    end
+    backdrop:Show()
+    ex:ShowBackground(false)
+end
+
+local function DrawExtraTree(panel, info, grid)
+    if not panel.canvas then
+        panel.canvas = CreateFrame("Frame", nil, panel.body)
+        panel.canvas:SetAllPoints()
+        panel.buttons = {}
+    end
+    if grid.compact then
+        ExaminerNS.SetCompactTalentHeading(panel, info.name, info.icon, info.points)
+    else
+        ExaminerNS.SetExpandedTalentHeading(panel.title, panel.specIcon, info.name, info.icon, info.points)
+        ExaminerNS.CenterLegacyTalentHeading(panel.title, panel.specIcon, panel, panel.headingInset / 2,
+            panel.headingY, panel:GetWidth() - panel.headingInset)
+        ExaminerNS.SetExpandedTalentBackground(panel, info.background, "tiles")
+    end
+    DrawTree(panel.treeIndex, panel.body, panel.canvas, panel.buttons, grid)
+    for _, button in ipairs(panel.buttons) do button:EnableMouse(panel.interactive) end
+end
+
+-- Refresh the inspected group without changing the remembered single-tree tab.
+function mod:UpdateTalents()
+    if ExaminerNS.UITransitions.DeferPage(self, self.hasData) then
+        expanded:ClearContent(true)
+        return
+    end
+    activeSpec = SelectedGroup()
+    local count = TabCount()
+    activeTab = math.min(activeTab, math.max(1, count))
+    local top = (sc:GetTop() or 0) - (ex:GetTop() or 0)
+    local ready = self.hasData and count == 3 and TalentCount(1) > 0 and TalentCount(2) > 0 and TalentCount(3) > 0
+    local headingCenter = top + TREE_ICON_GAP + TREE_ICON_SIZE / 2
+    local fullWidth, fullHeight = expandedCanvas:GetWidth(), expandedCanvas:GetHeight()
+    local center = expanded:Update(ready, fullWidth + 2, fullHeight, top, headingCenter)
+    treeTitle:SetShown(center ~= nil)
+    treeIcon:SetShown(center ~= nil)
+    sc:SetShown(self.hasData and not (expanded.compact or center))
+    expandedCanvas:SetShown(center ~= nil)
+    local current = center or activeTab
+    for _, tab in ipairs(self.treeTabs) do tab:SetShown(self.hasData and not (center or expanded.compact) and tab.id <= count) end
+    if not self.hasData then
+        if ex.legacyTalentBackdrop then ex.legacyTalentBackdrop:Hide() end
+        ex:ShowBackground()
+        for _, button in ipairs(talentBtns) do button:Hide() end
+        return
+    end
+
+    local trees = {}
+    for i = 1, count do
+        local name, icon, spent, background = ReadTab(i)
+        background = C.Text(background)
+        trees[i] = {name = name or "", icon = icon, points = spent, background = background ~= "" and background or nil}
+        local tab = self.treeTabs[i]
+        tab:SetFormattedText("%s |cff00ff00%d", trees[i].name, trees[i].points or 0)
+        PanelTemplates_TabResize(tab, -18)
+        ExaminerNS.Appearance.TalentTab(tab, i == current)
+    end
+    local tree = trees[current]
+    local image, classArtwork = tree and tree.background
+    if expanded.compact then
+        local winner = ExaminerNS.CompactTalentLeader(trees)
+        image = winner and trees[winner].background
+        if not image then
+            classArtwork = ExaminerNS.TalentClassArtwork(nil, ex.info.classFixed)
+            for _, candidate in ipairs(trees) do
+                if candidate.background then image = candidate.background; break end
+            end
+        end
+    end
+    DrawTalentBackdrop(image or "MageFire", center ~= nil or expanded.compact, classArtwork)
+    local rows = 1
+    if center or expanded.compact then
+        for index = 1, count do
+            for talent = 1, TalentCount(index) do
+                local tier = select(3, ReadTalent(index, talent))
+                if C.IsNumber(tier) and tier >= 1 and tier <= MAX_NUM_TALENT_TIERS then rows = math.max(rows, tier) end
+            end
+        end
+    end
+    if center then
+        ExaminerNS.SetExpandedTalentHeading(treeTitle, treeIcon, tree.name, tree.icon, tree.points)
+        local bounds = ex.styleSkin and ex.styleSkin.bounds or ex
+        local headingY = headingCenter + (ex:GetTop() or 0) - (bounds:GetTop() or ex:GetTop() or 0) + TREE_ICON_SIZE / 2
+        ExaminerNS.CenterLegacyTalentHeading(treeTitle, treeIcon, bounds, 0, headingY, fullWidth - 60)
+        local grid = FitTalentGrid(fullWidth, fullHeight, rows, false)
+        DrawTree(center, expandedCanvas, expandedCanvas, expandedButtons, grid)
+        for _, panel in ipairs(expanded.panels) do DrawExtraTree(panel, trees[panel.treeIndex], grid) end
+        return
+    end
+    if expanded.compact then
+        local fullWidth, fullHeight = sc:GetWidth() + 25, sc:GetHeight()
+        local panels, width, height = expanded:ArrangeCompact(sc, 0, 0, fullWidth, fullHeight)
+        local grid = FitTalentGrid(width, height, rows, true)
+        for index, panel in ipairs(panels) do DrawExtraTree(panel, trees[index], grid) end
+        return
+    end
+    if self.primaryTree ~= current then
+        self.primaryTree = current
+        sc:SetVerticalScroll(0)
+    end
+    DrawTree(current, sc, scf, talentBtns)
 end

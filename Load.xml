@@ -48,6 +48,7 @@
     <Script file="Modules\pvp.lua"/>
     <Script file="Modules\pvp_modern.lua"/>
     <Script file="Modules\talents_view.lua"/>
+    <Script file="Modules\talents_expanded.lua"/>
     <Script file="Modules\talents_modern.lua"/>
     <Script file="Modules\talents.lua"/>
     <Script file="Modules\guild.lua"/>

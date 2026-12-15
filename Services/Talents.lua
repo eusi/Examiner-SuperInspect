@@ -130,7 +130,7 @@ function T.RemoveDetachedDuplicates(tree, specID, treeIndex)
 end
 
 -- Normalize a spent talent-point count.
-function T.Points(tree, complete)
+function T.Points(tree, complete, purchasedOnly)
     -- Accept a finite, nonnegative integer point count.
     local function Count(value)
         if C.IsNumber(value) and value >= 0 and value < math.huge and value % 1 == 0 then
@@ -146,7 +146,7 @@ function T.Points(tree, complete)
     end
     local total = 0
     for _, node in ipairs(tree.nodes or {}) do
-        local spent = Count(node.spent) or Count(node.rank)
+        local spent = Count(node.spent) or (not purchasedOnly and Count(node.rank))
         if not spent then
             return
         end
@@ -344,24 +344,10 @@ local function CategorizeRetail(data, configID, unit, isSelf)
         bucket.nodes[#bucket.nodes + 1] = node
     end
     data.panels = {}
-    if #buckets.other.nodes > 0 then
-        local combined = { role = "other", name = TALENTS or "Talents", nodes = {} }
-        for _, role in ipairs({ "class", "spec", "other" }) do
-            for _, node in ipairs(buckets[role].nodes) do
-                combined.nodes[#combined.nodes + 1] = node
-            end
-        end
-        data.panels[1] = combined
-        if #buckets.hero.nodes > 0 then
-            data.panels[#data.panels + 1] = buckets.hero
-        end
-        data.message = data.message
-            or "Section metadata unavailable; class and specialization are shown together."
-    else
-        for _, role in ipairs({ "class", "hero", "spec" }) do
-            if #buckets[role].nodes > 0 then
-                data.panels[#data.panels + 1] = buckets[role]
-            end
+    -- Keep confirmed sections even when some nodes have no currency or visible prerequisite.
+    for _, role in ipairs({ "class", "hero", "spec", "other" }) do
+        if #buckets[role].nodes > 0 then
+            data.panels[#data.panels + 1] = buckets[role]
         end
     end
     data.pvp = {}
@@ -551,9 +537,7 @@ function T.ReadTraits(unit, isSelf, configOverride)
                         edges = {},
                         choices = {},
                     }
-                    if C.isForever then
-                        nodeData.spent = C.Number(node.ranksPurchased)
-                    end
+                    nodeData.spent = C.Number(node.ranksPurchased)
                     if nodeData.max == 0 then
                         -- Non-purchasable gate nodes do not represent a talent icon.
                     elseif nodeData.x and nodeData.y and nodeData.rank then

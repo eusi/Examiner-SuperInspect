@@ -263,12 +263,12 @@ end
 
 -- Read item tooltip lines using the available client API.
 function G.Tooltip(link, unit, slot)
-    local api = C_TooltipInfo
+    local api = not C.isForever and C_TooltipInfo
     local data, inventory
     if api then
         if unit and slot then
             data = C.Try(api.GetInventoryItem, unit, slot)
-            inventory = C.IsTable(data) and C.IsTable(data.lines)
+            inventory = C.IsTable(data) and C.IsTable(data.lines) and #data.lines > 0
         end
         if not inventory then
             data = C.Try(api.GetHyperlink, link)
@@ -278,11 +278,17 @@ function G.Tooltip(link, unit, slot)
         end
     end
     local tip = LibGearExam.Tip
+    tip:SetOwner(UIParent, "ANCHOR_NONE")
     tip:ClearLines()
     local ok, problem
+    local usedInventory = false
     if unit and slot then
         ok, problem = pcall(tip.SetInventoryItem, tip, unit, slot)
-    else
+        usedInventory = ok and tip:NumLines() > 0
+    end
+    if not usedInventory then
+        tip:SetOwner(UIParent, "ANCHOR_NONE")
+        tip:ClearLines()
         ok, problem = pcall(tip.SetHyperlink, tip, link)
     end
     if not ok then
@@ -297,7 +303,110 @@ function G.Tooltip(link, unit, slot)
             lines[#lines + 1] = { leftText = left:GetText(), leftColor = { r = r, g = g, b = b } }
         end
     end
-    return #lines > 0 and lines or nil, unit ~= nil and slot ~= nil
+    return #lines > 0 and lines or nil, usedInventory
+end
+
+local function readSetInfo(lines, expectedName)
+    for index, line in ipairs(lines or {}) do
+        local text = C.IsTable(line) and C.Text(line.leftText)
+        if text then
+            local name, count, maximum = Clean(text):match("^(.+) %((%d+)/(%d+)%)$")
+            if name and (not expectedName or name == expectedName) then
+                return name, tonumber(count), tonumber(maximum), index
+            end
+        end
+    end
+end
+
+-- Count listed set items so a truncated count can be checked against the tooltip contents.
+local function readSetItemCount(lines, titleIndex)
+    if not titleIndex then return nil end
+    local count = 0
+    for index = titleIndex + 1, #lines do
+        local line = lines[index]
+        local text = C.IsTable(line) and C.Text(line.leftText)
+        text = text and Clean(text)
+        if not text or text == "" or text:match("^%(%d+%)") then
+            return count > 0 and count or nil
+        end
+        count = count + 1
+    end
+end
+
+local function getJournalSetSize(setID, result)
+    local cache = result.journalSetSizes
+    local cached = cache[setID]
+    if cached ~= nil then
+        return cached ~= false and cached or nil
+    end
+    local api = C_LootJournal and C_LootJournal.GetItemSetItems
+    local items = C.Try(api, setID)
+    local itemIDs = {}
+    if C.IsTable(items) then
+        for _, item in ipairs(items) do
+            local itemID = C.IsTable(item) and C.Number(item.itemID)
+            if itemID then itemIDs[itemID] = true end
+        end
+    end
+    local size = 0
+    for _ in pairs(itemIDs) do size = size + 1 end
+    cache[setID] = size > 0 and size or false
+    return size > 0 and size or nil
+end
+
+local function resolveSetMaximum(link, setID, setName, count, result)
+    local key = setID and ("id:" .. setID) or (setName and ("name:" .. setName))
+    if not key then
+        return nil, false, nil
+    end
+    local journalSize = setID and getJournalSetSize(setID, result)
+    if journalSize and (not count or journalSize >= count) then
+        result.setMaxCache[key] = journalSize
+        return journalSize, true, setName
+    end
+    -- Check each distinct item link. A set's first inspected item can expose a
+    -- truncated maximum, while another item from that set has the full count.
+    local lines = result.setTooltipCache[link]
+    if lines == nil then
+        lines = G.Tooltip(link)
+        result.setTooltipCache[link] = lines or false
+    elseif lines == false then
+        lines = nil
+    end
+    local linkedName, _, linkedMaximum, titleIndex = readSetInfo(lines, setName)
+    local tooltipSetSize = readSetItemCount(lines, titleIndex)
+    local membersVerified = tooltipSetSize and tooltipSetSize > 0 and (not count or tooltipSetSize >= count)
+    if membersVerified then
+        linkedMaximum = math.max(linkedMaximum or 0, tooltipSetSize)
+    end
+    -- A maximum equal to the equipped count can be a truncated value (1/1,
+    -- for example). Accept it only when the item list confirms the full set.
+    local linkResolved = linkedMaximum and linkedMaximum > 0 and (
+        not count or linkedMaximum > count or membersVerified
+    )
+    if linkResolved then
+        result.setLinkMaxCache[link] = { max = linkedMaximum, membersVerified = not not membersVerified }
+    else
+        local cached = result.setLinkMaxCache[link]
+        linkedMaximum = C.IsTable(cached) and C.Number(cached.max)
+        local cachedMembersVerified = C.IsTable(cached) and C.IsTrue(cached.membersVerified)
+        linkResolved = linkedMaximum and linkedMaximum > 0 and (
+            not count or linkedMaximum > count or cachedMembersVerified
+        )
+    end
+    if linkResolved then
+        result.setMaxCache[key] = math.max(result.setMaxCache[key] or 0, linkedMaximum)
+    else
+        result.setsIncomplete = true
+    end
+    -- Check every distinct link so one truncated item tooltip cannot set the
+    -- maximum for every piece in the set.
+    if result.setMaxCache[key] then
+        return result.setMaxCache[key], linkResolved, linkedName
+    end
+    -- Inventory tooltips can truncate the maximum to the equipped count.
+    -- Only a neutral item-link tooltip is authoritative across clients.
+    return nil, linkResolved, linkedName
 end
 
 
@@ -306,7 +415,7 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Extract item stats and flag incomplete or conditional data.
-function G.Item(link, unit, slot, result)
+function G.Item(link, unit, slot, result, slotName)
     local raw = C_Item and C.Try(C_Item.GetItemStats, link) or C.Try(GetItemStats, link)
     local base = {}
     if C.IsTable(raw) then
@@ -321,7 +430,21 @@ function G.Item(link, unit, slot, result)
             end
         end
     end
-    local scanned, baseSeen, setName, setCount = {}, {}, nil, nil
+    local scanned, baseSeen = {}, {}
+    local setID = result.itemSetIDs and result.itemSetIDs[slotName or slot]
+    local setName = setID and result.itemSetNames[setID]
+    local setCount = setID and result.equippedSetCounts[setID]
+    local setMaximum
+    local setLinkResolved
+    local tooltipSetName
+    local expected = setName and result.expectedSets and result.expectedSets[setName]
+    if not setCount and C.IsTable(expected) then
+        setCount = C.Number(expected.count)
+    end
+    if setName then
+        setMaximum, setLinkResolved, tooltipSetName = resolveSetMaximum(link, setID, setName, setCount, result)
+        setName = setName or tooltipSetName
+    end
     local lines, inventory = G.Tooltip(link, unit, slot)
     local enchantID = tonumber(link:match("item:%d+:(%d+)")) or 0
     local enchantSeen = false
@@ -329,20 +452,28 @@ function G.Item(link, unit, slot, result)
         LibRunes:CreateRunesTable(result.class)
         result.runesInitialized = true
     end
+    if setID and setName and setMaximum and setMaximum > 0 and setCount then
+        result.sets[setName] = { count = setCount, max = setMaximum }
+    end
     if lines then
         for _, line in ipairs(lines) do
             local text = C.IsTable(line) and C.Text(line.leftText)
             if text then
                 text = Clean(text)
-                local name, count, maximum = text:match("^(.+) %((%d+)/(%d+)%)$")
+                local name, count = text:match("^(.+) %((%d+)/%d+%)$")
                 if name then
-                    setName = name
-                    local expected = result.expectedSets and result.expectedSets[name]
-                    setCount = inventory and unit and tonumber(count)
+                    setName = setName or name
+                    expected = result.expectedSets and result.expectedSets[setName]
+                    setCount = (setID and result.equippedSetCounts[setID])
+                        or (inventory and unit and tonumber(count))
                         or (C.IsTable(expected) and C.Number(expected.count))
-                    if setCount then
-                        result.sets[name] = { count = setCount, max = tonumber(maximum) }
-                    elseif unit then
+                    setMaximum, setLinkResolved, tooltipSetName = resolveSetMaximum(
+                        link, setID, setName, setCount, result
+                    )
+                    setName = setName or tooltipSetName
+                    if setMaximum and setMaximum > 0 and setCount then
+                        result.sets[setName] = { count = setCount, max = setMaximum }
+                    elseif unit and not setCount then
                         result.statsPartial = true
                     end
                 else
@@ -360,7 +491,7 @@ function G.Item(link, unit, slot, result)
                     local enchanted = enchantID > 0 and text:find(enchantPrefix, 1, true) ~= nil
                     local needed = tonumber(text:match("^%((%d+)%)"))
                     local active = not gray and (not needed or (setCount and setCount >= needed))
-                    if bonus and not (inventory and unit) and not setCount then
+                    if bonus and (setMaximum == 0 or (not (inventory and unit) and not setCount)) then
                         active = false
                     end
                     local usePrefix = ITEM_SPELL_TRIGGER_ONUSE or "Use:"
@@ -411,6 +542,9 @@ function G.Item(link, unit, slot, result)
                 end
             end
         end
+    end
+    if (setID or setName) and (not setName or not setMaximum) then
+        result.setsIncomplete = true
     end
     -- Forever tooltip percentages are authoritative; raw ratings are different units.
     if C.isForever then
@@ -527,7 +661,7 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Calculate equipped gear totals and pending item loads.
-function G.Calculate(links, unit, knownEmpty, expectedSets)
+function G.Calculate(links, unit, knownEmpty, expectedSets, setLinkMaxCache)
     local result = {
         links = {},
         stats = {},
@@ -538,6 +672,13 @@ function G.Calculate(links, unit, knownEmpty, expectedSets)
         setStats = {},
         seenSets = {},
         seenRunes = {},
+        itemSetIDs = {},
+        itemSetNames = {},
+        equippedSetCounts = {},
+        setMaxCache = {},
+        journalSetSizes = {},
+        setLinkMaxCache = setLinkMaxCache or {},
+        setTooltipCache = {},
         count = 0,
         total = 0,
         denominator = 0,
@@ -545,6 +686,33 @@ function G.Calculate(links, unit, knownEmpty, expectedSets)
     }
     result.class = ns.ex and ns.ex.info.class
     result.expectedSets = expectedSets
+    local itemInfo = {}
+    for _, slotName in ipairs(LibGearExam.Slots) do
+        local link = links[slotName]
+        if C.IsString(link) and #link > 0 then
+            local itemName, _, _, baseLevel, _, _, _, _, equip, _, _, _, _, _, _, setID =
+                C.Try(C.GetItemInfo, link)
+            local itemDataCached = C_Item and C_Item.IsItemDataCachedByID
+                and C.Try(C_Item.IsItemDataCachedByID, link)
+            itemInfo[slotName] = {
+                name = itemName,
+                baseLevel = baseLevel,
+                equip = equip,
+                pendingData = itemDataCached == false,
+            }
+            setID = C.Number(setID, 0)
+            if setID > 0 then
+                result.itemSetIDs[slotName] = setID
+                result.equippedSetCounts[setID] = (result.equippedSetCounts[setID] or 0) + 1
+                if not result.itemSetNames[setID] and C_Item and C_Item.GetItemSetInfo then
+                    local setName = C.Text(C.Try(C_Item.GetItemSetInfo, setID))
+                    if setName ~= "" then
+                        result.itemSetNames[setID] = setName
+                    end
+                end
+            end
+        end
+    end
     for _, slotName in ipairs(LibGearExam.Slots) do
         local slot, link = LibGearExam.SlotIDs[slotName], links[slotName]
         local scored = slotName ~= "ShirtSlot" and slotName ~= "TabardSlot"
@@ -553,14 +721,18 @@ function G.Calculate(links, unit, knownEmpty, expectedSets)
         end
         if C.IsString(link) and #link > 0 then
             result.links[slotName] = link
-            local itemName, _, _, baseLevel, _, _, _, _, equip = C.Try(C.GetItemInfo, link)
+            local info = itemInfo[slotName] or {}
+            if info.pendingData then
+                result.pending[#result.pending + 1] = link
+            end
+            local itemName, baseLevel, equip = info.name, info.baseLevel, info.equip
             local level = C.Try(C.GetDetailedItemLevelInfo, link)
             level = C.Number(level, C.Number(baseLevel))
             if not level or not C.IsString(itemName) then
                 result.pending[#result.pending + 1] = link
             else
                 result.levels[slotName] = level
-                G.Item(link, unit, slot, result)
+                G.Item(link, unit, slot, result, slotName)
                 if scored then
                     result.count = result.count + 1
                     result.total = result.total + level
@@ -588,10 +760,13 @@ function G.Calculate(links, unit, knownEmpty, expectedSets)
         result.statsPartial = true
     end
     result.average = result.denominator > 0 and result.total / result.denominator or 0
-    result.state = #result.pending == 0 and "ready" or "loading"
+    result.state = #result.pending == 0 and not result.setsIncomplete and "ready" or "loading"
     result.statsState = result.statsPartial and "partial" or result.state
     result.setStats, result.seenSets, result.seenRunes, result.class, result.expectedSets, result.runesInitialized =
         nil, nil, nil, nil, nil, nil
+    result.itemSetIDs, result.itemSetNames, result.equippedSetCounts, result.setMaxCache, result.journalSetSizes,
+        result.setTooltipCache,
+        result.setLinkMaxCache = nil, nil, nil, nil, nil, nil
     return result
 end
 
@@ -607,6 +782,10 @@ function G.Apply(ex, result)
     Add(ex.unitStats, result.stats)
     ex.info.Items = CopyTable(result.links)
     ex.info.Sets = CopyTable(result.sets)
+    -- Older snapshots can still contain set headings with no pieces.
+    for name, entry in pairs(ex.info.Sets) do
+        if C.IsTable(entry) and C.Number(entry.max) == 0 then ex.info.Sets[name] = nil end
+    end
     ex.info.Runes = CopyTable(result.runes)
     ex.info.iLvlAverage = result.average
     ex.averageItemLevel = C.FormatNumber(result.average)

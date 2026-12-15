@@ -37,6 +37,11 @@ local checkBtns = {}
 local CONTENT_LEFT = 10
 local SCROLLBAR_MARGIN, SCROLLBAR_WIDTH, CONTENT_GAP = 10, 16, 6
 local CONTENT_RIGHT = SCROLLBAR_MARGIN + SCROLLBAR_WIDTH + CONTENT_GAP
+local SETTINGS_GOLD = {1, 0.82, 0}
+
+local function SetSelectorValue(dropdown, format, value)
+    dropdown:SetText(ExaminerNS.F(format, "|cffc2a052" .. value .. "|r"))
+end
 
 --------------------------------------------------------------------------------------------------------
 --                                           Config Scripts                                           --
@@ -162,11 +167,13 @@ function mod:OnLayoutChanged()
 end
 
 -- Offer independent style and navigation choices with Classic selected by default.
+local appearanceChoices = {
+    style = {{"classic", "Classic"}, {"modern", "Flat"}, {"forever", "Forever"}, {"dark", "Dark"}},
+    menuStyle = {{"classic", "Classic"}, {"iconsRight", "Icons on the right"}, {"iconsBottom", "Icons at the bottom"}},
+}
+
 local function AppearanceMenuInit(parent, list)
-    local style = parent.appearanceSetting == "style"
-    local choices = style and {{"classic", "Classic"}, {"modern", "Flat"}, {"forever", "Forever"}, {"dark", "Dark"}}
-        or {{"classic", "Classic"}, {"iconsRight", "Icons on the right"}, {"iconsBottom", "Icons at the bottom"}}
-    for index, choice in ipairs(choices) do
+    for index, choice in ipairs(appearanceChoices[parent.appearanceSetting]) do
         local row = list[index]
         row.text, row.value = ExaminerNS.L[choice[2]], choice[1]
         row.checked = cfg[parent.appearanceSetting] == choice[1]
@@ -178,6 +185,20 @@ local function AppearanceMenuSelect(parent, entry)
     if not entry.header then ExaminerNS.Appearance.Select(parent.appearanceSetting, entry.value) end
 end
 
+local function TalentViewMenuInit(_, list)
+    for index, mode in ipairs(ExaminerNS.talentViewModes) do
+        local row = list[index]
+        row.text, row.value = ExaminerNS.talentViewLabels[mode], mode
+        row.checked = cfg.talentView == mode
+    end
+end
+
+local function TalentViewMenuSelect(dropdown, entry)
+    if not ExaminerNS.talentViewLabels[entry.value] then return end
+    cfg.talentView = entry.value
+    SetSelectorValue(dropdown, "Talent view: %s", ExaminerNS.talentViewLabels[entry.value])
+end
+
 -- Fill the closed selector behind its label and arrow.
 local function AddSelectorBackground(dropdown)
     local background = dropdown:CreateTexture(nil, "BACKGROUND")
@@ -186,13 +207,36 @@ local function AddSelectorBackground(dropdown)
     dropdown.background = background
 end
 
--- Create a single-line selector with its selection shown only in the open menu.
-local function CreateSelector(page, y, title, initialize, selectValue)
+-- Explain the setting over either the label or the dropdown arrow.
+local function AddSelectorTooltip(dropdown, description)
+    local function Show(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:ClearLines()
+        GameTooltip:AddLine(dropdown.label:GetText(), 1, 0.82, 0, true)
+        GameTooltip:AddLine(description, 1, 1, 1, true)
+        GameTooltip:Show()
+    end
+    local function Hide(self)
+        if GameTooltip:GetOwner() == self then GameTooltip:Hide() end
+    end
+    dropdown:EnableMouse(true)
+    dropdown:SetScript("OnEnter", Show)
+    dropdown:SetScript("OnLeave", Hide)
+    dropdown.button:SetScript("OnEnter", Show)
+    dropdown.button:SetScript("OnLeave", Hide)
+    dropdown:HookScript("OnHide", function(self)
+        Hide(self)
+        Hide(self.button)
+    end)
+end
+
+-- Create a single-line selector with a right-aligned dropdown arrow.
+local function CreateSelector(page, y, title, initialize, selectValue, description)
     local dropdown = AzDropDown:CreateDropDown(page, -190, initialize, selectValue, false, true)
     dropdown:SetWidth(page:GetWidth() - CONTENT_LEFT - CONTENT_RIGHT)
     dropdown:SetPoint("TOPLEFT", CONTENT_LEFT, y)
     dropdown.label:SetJustifyH("LEFT")
-    dropdown.label:SetTextColor(1, 0.82, 0)
+    dropdown.label:SetTextColor(unpack(SETTINGS_GOLD))
     dropdown:SetBackdrop(nil)
     AddSelectorBackground(dropdown)
     dropdown.menuFillColor = { 0, 0, 0, 1 }
@@ -206,6 +250,7 @@ local function CreateSelector(page, y, title, initialize, selectValue)
         AzDropDown:ToggleMenu(self:GetParent(), "TOPRIGHT", "BOTTOMRIGHT")
     end)
     dropdown:SetText(title)
+    AddSelectorTooltip(dropdown, description)
     return dropdown
 end
 
@@ -292,8 +337,9 @@ function mod:OnInitialize()
     self.dropDown:SetPoint("TOPLEFT", CONTENT_LEFT, -4)
     self.dropDown.button:SetHitRectInsets(0, 0, 0, 0)
     self.dropDown.label:SetJustifyH("LEFT")
-    self.dropDown.label:SetTextColor(1, 0.82, 0)
+    self.dropDown.label:SetTextColor(unpack(SETTINGS_GOLD))
     self.dropDown:SetText(ExaminerNS.L["Enabled Module Caching"])
+    AddSelectorTooltip(self.dropDown, ExaminerNS.L["Chooses which modules save data with inspected player profiles."])
 
     -- CHECK BOXES
 
@@ -314,6 +360,7 @@ function mod:OnInitialize()
 
         chk.text = ExaminerNS.Fonts.Create(chk, "ARTWORK", nil, "GameFontNormalSmall")
         chk.text:SetPoint("LEFT", chk, "RIGHT", 0, 1)
+        chk.text:SetTextColor(unpack(SETTINGS_GOLD))
         chk.text:SetText(option.label)
         local previewWidth = 0
         if option.var == "showMinimapButton" then
@@ -416,19 +463,32 @@ function mod:OnInitialize()
     slider:SetScript("OnLeave", ex.HideGTT)
     self:OnConfigChanged("scale", cfg.scale)
     local optionOffset = math.max(0, #checkBtns - 6) * 19
-    self.sourceDropDown =
-        CreateSelector(content, -312 - optionOffset, ExaminerNS.L["Average Item Level"], SourceMenuInit, SourceMenuSelect)
-    self.fontDropDown = CreateSelector(content, -280 - optionOffset, ExaminerNS.L["Font"], FontMenuInit, FontMenuSelect)
-    self.styleDropDown = CreateSelector(content, -248 - optionOffset, ExaminerNS.L["Style"], AppearanceMenuInit, AppearanceMenuSelect)
+    self.styleDropDown = CreateSelector(content, -216 - optionOffset, ExaminerNS.L["Style"],
+        AppearanceMenuInit, AppearanceMenuSelect, ExaminerNS.L["Changes the appearance of the Examiner window."])
     self.styleDropDown.appearanceSetting = "style"
-    self.menuDropDown = CreateSelector(content, -216 - optionOffset, ExaminerNS.L["Menu"], AppearanceMenuInit, AppearanceMenuSelect)
+    self.menuDropDown = CreateSelector(content, -248 - optionOffset, ExaminerNS.L["Menu"],
+        AppearanceMenuInit, AppearanceMenuSelect, ExaminerNS.L["Chooses where and how navigation buttons appear."])
     self.menuDropDown.appearanceSetting = "menuStyle"
-    content:SetHeight(374 + optionOffset)
+    local talentOffset = 0
+    if not ExaminerNS.Compat.isMists then
+        self.talentViewDropDown = CreateSelector(content, -280 - optionOffset,
+            "", TalentViewMenuInit, TalentViewMenuSelect, ExaminerNS.L["Chooses the view shown when you open Talents."])
+        SetSelectorValue(self.talentViewDropDown, "Talent view: %s", ExaminerNS.talentViewLabels[cfg.talentView])
+        talentOffset = 32
+    end
+    self.fontDropDown = CreateSelector(content, -280 - optionOffset - talentOffset, ExaminerNS.L["Font"],
+        FontMenuInit, FontMenuSelect, ExaminerNS.L["Changes the font used in Examiner."])
+    self.sourceDropDown = CreateSelector(content, -312 - optionOffset - talentOffset,
+        ExaminerNS.L["Average Item Level"], SourceMenuInit, SourceMenuSelect,
+        ExaminerNS.L["Chooses how the average item level of equipped gear is determined."])
+    content:SetHeight(374 + optionOffset + talentOffset)
     vers:ClearAllPoints()
-    vers:SetPoint("TOP", content, "TOP", 0, -350 - optionOffset)
+    vers:SetPoint("TOP", content, "TOP", 0, -350 - optionOffset - talentOffset)
     ScrollTo(scroll:GetVerticalScroll())
     self:OnConfigChanged("itemLevelSource", cfg.itemLevelSource)
     self:OnConfigChanged("font", cfg.font)
+    self:OnConfigChanged("style", cfg.style)
+    self:OnConfigChanged("menuStyle", cfg.menuStyle)
     -- Close floating options when the settings page is left.
     self.page:HookScript("OnHide", function()
         AzDropDown:HideMenu()
@@ -443,6 +503,28 @@ end
 function mod:OnConfigChanged(var, value)
     if var == "showMinimapButton" then ExaminerNS.Minimap.Update() end
     if var == "showPlayerActions" and ExaminerNS.Friends then ExaminerNS.Friends.Update() end
+    if var == "font" and self.fontDropDown then
+        local label = ExaminerNS.L["Default"]
+        for _, choice in ipairs(ExaminerNS.Fonts.GetChoices()) do
+            if ExaminerNS.Fonts.IsSelected(choice[1], value) then
+                label = choice[2]
+                break
+            end
+        end
+        SetSelectorValue(self.fontDropDown, "Font: %s", label)
+    end
+    if appearanceChoices[var] then
+        local style = var == "style"
+        local dropdown = style and self.styleDropDown or self.menuDropDown
+        if dropdown then
+            for _, choice in ipairs(appearanceChoices[var]) do
+                if choice[1] == value then
+                    SetSelectorValue(dropdown, style and "Style: %s" or "Menu: %s", ExaminerNS.L[choice[2]])
+                    break
+                end
+            end
+        end
+    end
     if var == "scale" and self.scaleSlider then
         local slider = self.scaleSlider
         slider.pendingScale = nil

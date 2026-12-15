@@ -11,7 +11,7 @@ Examiner Enhanced builds on Aezay's Examiner, extensively enhanced by sAks since
 - **Compatibility:** Supports all WoW versions, incl. Retail, Forever, Classic.
 - **New Features:** Professions, Player Actions, Achievements, Role Indicators, SoD Runes and Glyphs.
 - **Gear & Stats:** GearScore, improved stats and a new gear list.
-- **Talents & PvP:** Improved talent trees and PvP information.
+- **Talents & PvP:** Improved talent views and improved PvP information.
 - **Player Cache:** Search, filtering and sorting.
 - **Integrations to Inspect:** Minimap, Titan Panel, Bazooka and WoW's addon list.
 - **Further Improvements:** Gamepad support and faster & smoother inspections.
@@ -70,6 +70,7 @@ Features depend on the client and available inspect data.
 - **Model:** Left-drag to rotate, right-drag to move, scroll to zoom. Ctrl-left-click changes the background, Ctrl-right-click toggles it.
 - **Gear List:** It is disabled by default. Enable it under **More > Modules**.
 - **Style / menu:** Choose these independently under **More > Settings**.
+- **Talent trees:** Switch views with the button in **Talents**. Set the default under **More > Settings > Talent view**. Mists Classic uses talent and glyph rows.
 - **Player actions:** Show or hide under **More > Settings > Show Player Actions**.
 - **Titan Panel / Bazooka:** Enable Examiner in your bar.
 - **Minimap:** Enable under **More > Settings**, drag to move.

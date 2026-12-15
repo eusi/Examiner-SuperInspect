@@ -17,7 +17,7 @@ U.frame = ticker
 local DURATION = 0.12
 
 -- Keep only active fades; repeated metadata updates never restart the same reveal.
-function U.Fade(region, key, target)
+function U.Fade(region, key, target, finished)
     target = target or 1
     if region.examinerRevealKey == key then
         local active = animations[region]
@@ -25,7 +25,7 @@ function U.Fade(region, key, target)
         return
     end
     region.examinerRevealKey = key
-    animations[region] = { started = GetTime(), target = target }
+    animations[region] = { started = GetTime(), target = target, finished = finished }
     region:SetAlpha(0)
     ticker:Show()
 end

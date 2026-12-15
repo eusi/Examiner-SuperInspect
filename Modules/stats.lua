@@ -642,6 +642,7 @@ local function CreateStatRow(i)
     end
 
     t.left = ExaminerNS.Fonts.Create(t, nil, "ARTWORK", "GameFontHighlightSmall")
+    t.left.examinerOwnTextColor = true -- UpdateShownItems colors headings and stat labels as rows are reused.
     t.left:SetPoint("LEFT")
     t.left:SetJustifyH("LEFT")
     t.left:SetWordWrap(false)

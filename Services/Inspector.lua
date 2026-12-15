@@ -151,6 +151,8 @@ function I:Start(unit, open)
         started = GetTime(),
         requests = 0,
         requested = {},
+        setLinkMaxCache = {},
+        verifyInitialGear = true,
         serverReady = selfUnit,
     }
     session.capture = guid .. ":" .. time() .. ":" .. session.started .. ":" .. self.generation
@@ -302,9 +304,19 @@ function I:Refresh(session)
             links,
             session.cached and nil or session.unit,
             true,
-            session.cached and ex.info.Sets
+            session.cached and ex.info.Sets,
+            session.setLinkMaxCache
         )
         session.gearResult, session.gearDirty = result, nil
+        if session.verifyInitialGear and result.state == "ready" then
+            -- A cold item cache can expose gear before its set-tooltip data.
+            -- Let one more refresh read the now-populated item tooltips.
+            session.verifyInitialGear = nil
+            session.gearDirty = true
+            result.setsIncomplete = true
+            result.state = "loading"
+            result.statsState = "loading"
+        end
         session.inventoryIDs = {}
         for _, link in pairs(result.links) do
             local id = C.IsString(link) and tonumber(link:match("item:(%d+)"))
@@ -542,7 +554,14 @@ end
 -- Resolve missing item details for a cached player.
 function I:LoadCachedItems(entry)
     self.generation = self.generation + 1
-    self.active = { generation = self.generation, cached = true, started = GetTime(), requested = {} }
+    self.active = {
+        generation = self.generation,
+        cached = true,
+        started = GetTime(),
+        requested = {},
+        setLinkMaxCache = {},
+        verifyInitialGear = true,
+    }
     self:RequestItems(self.active, ex.gear)
     timer:Show()
 end

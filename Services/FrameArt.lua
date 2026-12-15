@@ -35,12 +35,12 @@ local function Strip(parent, bounds, side, thickness, inset, color)
 end
 
 -- Add several bevel layers when native frame atlases are unavailable.
-local function FallbackFrame(parent, bounds)
+local function FallbackFrame(parent, bounds, inside)
     local pieces = {}
     for inset, color in ipairs({{0.015,0.015,0.012,1}, {0.31,0.30,0.25,1},
         {0.12,0.12,0.10,1}, {0.035,0.03,0.02,1}, {0.23,0.18,0.11,1}}) do
         for _, side in ipairs({"TOP", "BOTTOM", "LEFT", "RIGHT"}) do
-            pieces[#pieces + 1] = Strip(parent, bounds, side, 1, inset - 2, color)
+            pieces[#pieces + 1] = Strip(parent, bounds, side, 1, inset - (inside and 1 or 2), color)
         end
     end
     return pieces
@@ -51,23 +51,29 @@ function Art.Show(pieces, shown)
     for _, piece in pairs(pieces or {}) do piece:SetShown(shown) end
 end
 
--- Paint the same metal pieces and offsets used by Forever's PortraitFrameTemplate.
-function Art.MetalFrame(parent, bounds, cache, shown)
-    cache = cache or {native = {}, fallback = FallbackFrame(parent, bounds)}
+-- Paint the main portrait frame or the matching portraitless panel border.
+function Art.MetalFrame(parent, bounds, cache, shown, panelStyle)
+    cache = cache or {native = {}, fallback = FallbackFrame(parent, bounds, panelStyle)}
     Art.Show(cache.native, false)
     Art.Show(cache.fallback, false)
     if not shown then return cache end
-    local atlases = {TopLeftCorner="UI-Frame-PortraitMetal-CornerTopLeft",
+    local atlases = {TopLeftCorner=panelStyle and "UI-Frame-Metal-CornerTopLeft" or "UI-Frame-PortraitMetal-CornerTopLeft",
         TopRightCorner="UI-Frame-Metal-CornerTopRight", BottomLeftCorner="UI-Frame-Metal-CornerBottomLeft",
         BottomRightCorner="UI-Frame-Metal-CornerBottomRight", TopEdge="_UI-Frame-Metal-EdgeTop",
         BottomEdge="_UI-Frame-Metal-EdgeBottom", LeftEdge="!UI-Frame-Metal-EdgeLeft",
         RightEdge="!UI-Frame-Metal-EdgeRight"}
+    if panelStyle == "classic" then
+        atlases = {TopLeftCorner="UI-Frame-TopLeftCornerNoPortrait", TopRightCorner="UI-Frame-TopCornerRight",
+            BottomLeftCorner="UI-Frame-BotCornerLeft", BottomRightCorner="UI-Frame-BotCornerRight",
+            TopEdge="_UI-Frame-TitleTile", BottomEdge="_UI-Frame-Bot",
+            LeftEdge="!UI-Frame-LeftTile", RightEdge="!UI-Frame-RightTile"}
+    end
     local available = true
     for _, atlas in pairs(atlases) do if not Art.Atlas(atlas) then available = false end end
     cache.available = available
     if not available then Art.Show(cache.fallback, true); return cache end
     for key, atlas in pairs(atlases) do
-        local piece = cache.native[key] or parent:CreateTexture(nil, "OVERLAY", nil, 3)
+        local piece = cache.native[key] or parent:CreateTexture(nil, panelStyle and "BORDER" or "OVERLAY", nil, 3)
         piece:ClearAllPoints()
         local info = Art.Atlas(atlas)
         piece:SetHorizTile(info.tilesHorizontally or false)
@@ -77,10 +83,18 @@ function Art.MetalFrame(parent, bounds, cache, shown)
         cache.native[key] = piece
     end
     local p = cache.native
-    p.TopLeftCorner:SetPoint("TOPLEFT", bounds, "TOPLEFT", -13, 16)
-    p.TopRightCorner:SetPoint("TOPRIGHT", bounds, "TOPRIGHT", C.isForever and 2 or 4, 16)
-    p.BottomLeftCorner:SetPoint("BOTTOMLEFT", bounds, "BOTTOMLEFT", -13, C.isForever and -8 or -3)
-    p.BottomRightCorner:SetPoint("BOTTOMRIGHT", bounds, "BOTTOMRIGHT", C.isForever and 2 or 4, C.isForever and -8 or -3)
+    if panelStyle == "classic" then
+        p.TopLeftCorner:SetPoint("TOPLEFT", bounds)
+        p.TopRightCorner:SetPoint("TOPRIGHT", bounds)
+        p.BottomLeftCorner:SetPoint("BOTTOMLEFT", bounds)
+        p.BottomRightCorner:SetPoint("BOTTOMRIGHT", bounds)
+    else
+        -- Metal atlases include transparent gutters. Use the native offsets on both frames.
+        p.TopLeftCorner:SetPoint("TOPLEFT", bounds, "TOPLEFT", -13, 16)
+        p.TopRightCorner:SetPoint("TOPRIGHT", bounds, "TOPRIGHT", C.isForever and 2 or 4, 16)
+        p.BottomLeftCorner:SetPoint("BOTTOMLEFT", bounds, "BOTTOMLEFT", -13, C.isForever and -8 or -3)
+        p.BottomRightCorner:SetPoint("BOTTOMRIGHT", bounds, "BOTTOMRIGHT", C.isForever and 2 or 4, C.isForever and -8 or -3)
+    end
     p.TopEdge:SetPoint("TOPLEFT", p.TopLeftCorner, "TOPRIGHT")
     p.TopEdge:SetPoint("TOPRIGHT", p.TopRightCorner, "TOPLEFT")
     p.BottomEdge:SetPoint("BOTTOMLEFT", p.BottomLeftCorner, "BOTTOMRIGHT")
@@ -90,6 +104,36 @@ function Art.MetalFrame(parent, bounds, cache, shown)
     p.RightEdge:SetPoint("TOPRIGHT", p.TopRightCorner, "BOTTOMRIGHT")
     p.RightEdge:SetPoint("BOTTOMRIGHT", p.BottomRightCorner, "TOPRIGHT")
     return cache
+end
+
+-- Use the window's outline or native material around a docked panel.
+function Art.DockedPanel(panel, style, palette, compactMetal)
+    local flat = style == "modern"
+    if flat then
+        if not panel.flatEdges then
+            panel.flatEdges = {}
+            for _, side in ipairs({"TOP", "BOTTOM", "LEFT", "RIGHT"}) do
+                panel.flatEdges[#panel.flatEdges + 1] = Strip(panel, panel, side, 1, 0, palette.frameEdge)
+            end
+        end
+        Art.Show(panel.flatEdges, true)
+        if panel.metal then
+            Art.Show(panel.metal.native, false)
+            Art.Show(panel.metal.fallback, false)
+        end
+        return
+    end
+    Art.Show(panel.flatEdges, false)
+    local artStyle = not compactMetal and (style == "classic" or ns.ClassicArt) and "classic" or "metal"
+    panel.metal = Art.MetalFrame(panel, panel, panel.metal, true, artStyle)
+    local dark = style == "dark"
+    local shade = dark and 0.48 or 1
+    for _, pieces in ipairs({panel.metal.native, panel.metal.fallback}) do
+        for _, piece in pairs(pieces) do
+            piece:SetDesaturated(dark)
+            piece:SetVertexColor(shade, shade, shade, 1)
+        end
+    end
 end
 
 -- Continue the window material around each Modern tab, keeping a separate black icon border.

@@ -186,8 +186,20 @@ function Cache.Load(ex, key, keepSession)
         ex.info[name] = value
     end
     ex.info.raceFixed = ex.info.raceFixed or "Unknown"
-    if C.IsTable(entry.gear) and C.IsTable(entry.gear.stats) then
-        ns.Gear.Apply(ex, Cache.Copy(entry.gear))
+    local savedGear = C.IsTable(entry.gear) and Cache.Copy(entry.gear)
+    local staleSets = C.IsTable(savedGear) and savedGear.setsIncomplete or false
+    local savedSets = C.IsTable(savedGear) and savedGear.sets or entry.Sets
+    for _, set in pairs(C.IsTable(savedSets) and savedSets or {}) do
+        local count, maximum = C.IsTable(set) and C.Number(set.count), C.IsTable(set) and C.Number(set.max)
+        if count and maximum and maximum > 0 and count >= maximum then
+            staleSets = true
+            break
+        end
+    end
+    if C.IsTable(savedGear) and C.IsTable(savedGear.stats) and staleSets then
+        ns.Gear.Apply(ex, ns.Gear.Calculate(ex.info.Items, nil, true, entry.Sets))
+    elseif C.IsTable(savedGear) and C.IsTable(savedGear.stats) then
+        ns.Gear.Apply(ex, savedGear)
         if not C.IsTable(ex.gear.gems) then
             ex.gear.gems = ns.Gear.ReadGems(ex.info.Items)
         end
@@ -203,7 +215,12 @@ function Cache.Load(ex, key, keepSession)
     ex:SendModuleEvent("OnCacheLoaded", entry, nil)
     ns.ClassIcon.LoadSpecialization(entry)
     ex:ShowModulePage()
-    if not keepSession and (#ex.gear.pending > 0 or (ex.gear.gems and ex.gear.gems.state == "loading")) then
+    if not keepSession and (
+        #ex.gear.pending > 0
+        or ex.gear.setsIncomplete
+        or staleSets
+        or (ex.gear.gems and ex.gear.gems.state == "loading")
+    ) then
         ns.Inspector:LoadCachedItems(entry)
     end
     return true

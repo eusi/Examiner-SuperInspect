@@ -308,6 +308,21 @@ function F.Create(parent, ...)
     return text
 end
 
+-- Fit a measured label without splitting a UTF-8 character.
+function F.FitText(text, width, measure)
+    if measure(text) <= width then return text end
+    if measure("..") > width then return "" end
+    local chars = {}
+    for char in text:gmatch("[^\128-\191][\128-\191]*") do chars[#chars + 1] = char end
+    local low, high = 0, #chars
+    while low < high do
+        local middle = math.floor((low + high + 1) / 2)
+        if measure(table.concat(chars, "", 1, middle) .. "..") <= width then low = middle
+        else high = middle - 1 end
+    end
+    return table.concat(chars, "", 1, low) .. ".."
+end
+
 --------------------------------------------------------------------------------------------------------
 --                                           Owned Controls                                           --
 --------------------------------------------------------------------------------------------------------
