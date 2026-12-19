@@ -72,6 +72,7 @@ end
 headerShade:Hide()
 local specIcon = page:CreateTexture(nil, "ARTWORK")
 local SPEC_ICON_SIZE, SPEC_ICON_INSET = 20, 10
+local SPEC_HEADING_RISE = C.isRetail and 6 or 0
 specIcon:SetSize(SPEC_ICON_SIZE, SPEC_ICON_SIZE)
 specIcon:SetPoint("TOPLEFT", 12, -SPEC_ICON_INSET)
 specIcon:Hide()
@@ -91,35 +92,9 @@ scroll:SetPoint("BOTTOMRIGHT", -16, 52)
 local canvas = CreateFrame("Frame", nil, scroll)
 canvas:SetSize(300, 300)
 scroll:SetScrollChild(canvas)
-local build = CreateFrame("EditBox", nil, page, "InputBoxTemplate")
-build:SetAutoFocus(false)
-build:SetHeight(24)
-build:SetPoint("TOPLEFT", 16, -38)
-build:SetPoint("TOPRIGHT", -16, -38)
-build:Hide()
-mod.buildBox = build
--- Clear edit focus and close the temporary text field.
-build:SetScript("OnEscapePressed", function(self)
-    self:ClearFocus()
-    self:Hide()
-    mod:Draw()
-end)
-
--- Keep the export field read-only while allowing text selection.
-build:SetScript("OnTextChanged", function(self, user)
-    if user then
-        self:SetText(self.copyText or "")
-    end
-end)
-
--- Select the export text for copying.
-build:SetScript("OnEditFocusGained", function(self)
-    self:HighlightText()
-end)
 local tabs, buttons, lines = {}, {}, {}
 mod.treeTabs = tabs
 local selected, selectedKey = 1, nil
-local copyMode = "build"
 local expanded
 mod.navigation = {}
 
@@ -151,9 +126,7 @@ function mod.MenuSelect(parent, entry)
     if not mod:IsEnabled() or not ex.talentData or not entry
         or entry.disabled or entry.value ~= "active" then return end
     mod.selectedGroup = nil
-    selected, selectedKey, copyMode = 1, nil, "build"
-    build:ClearFocus()
-    build:Hide()
+    selected, selectedKey = 1, nil
     scroll:SetVerticalScroll(0)
     scroll:SetHorizontalScroll(0)
     mod:Draw()
@@ -204,22 +177,28 @@ copy:SetNormalFontObject(GameFontNormalSmall)
 copy:SetHighlightFontObject(GameFontHighlightSmall)
 copy:SetDisabledFontObject(GameFontDisableSmall)
 copy:GetFontString():SetFont(copyFont, 9)
--- Apply the selected control action.
+local function ShowCopyPopup(prompt, text)
+    if not C.IsString(text) or text == "" then return end
+    local library = LibStub and LibStub("LibFroznFunctions-1.0", true)
+    if not library or type(library.ShowPopupWithTextAndEditBox) ~= "function" then return end
+    library:ShowPopupWithTextAndEditBox({
+        prompt = ns.L[prompt],
+        lockedText = text,
+        iconFile = "Interface\\Icons\\INV_Misc_Book_11",
+        acceptButtonText = CLOSE,
+    })
+end
+
+-- Show the build in a selectable popup.
 copy:SetScript("OnClick", function()
-    if not C.IsString(build.buildString) or build.buildString == "" then
-        return
-    end
-    copyMode = "build"
-    build:Show()
-    mod:Draw()
-    build:SetFocus()
-    build:HighlightText()
+    local data = mod:GetSelectedData()
+    ShowCopyPopup("Copy the talent build with Ctrl+C.", data and C.Text(data.loadout))
 end)
 
 -- Show the control description or unavailable-data explanation.
 copy:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(ns.L["Shows the talent import string for copying with Ctrl+C."])
+    GameTooltip:SetText(ns.L["Shows the import code for this talent build. Copy it with Ctrl+C."])
     GameTooltip:Show()
 end)
 copy:SetScript("OnLeave", ex.HideGTT)
@@ -240,22 +219,17 @@ local function SizeCopyButton(button, minimum)
     local textWidth = label:GetUnboundedStringWidth() or label:GetStringWidth()
     button:SetWidth(math.max(minimum, math.ceil(textWidth) + 16))
 end
--- Apply the selected control action.
+-- Show the talent link in a selectable popup.
 copyLink:SetScript("OnClick", function()
-    if not ns.TalentBuildLink(build.buildString, mod:GetSelectedData(), ex.info.classFixed) then
-        return
-    end
-    copyMode = "link"
-    build:Show()
-    mod:Draw()
-    build:SetFocus()
-    build:HighlightText()
+    local data = mod:GetSelectedData()
+    local text = data and C.Text(data.loadout)
+    ShowCopyPopup("Copy the talent link with Ctrl+C.", text and ns.TalentBuildLink(text, data, ex.info.classFixed))
 end)
 
 -- Show the control description or unavailable-data explanation.
 copyLink:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(ns.L["Shows the Wowhead talent link for copying with Ctrl+C."])
+    GameTooltip:SetText(ns.L["Shows the Wowhead link for this talent build. Copy it with Ctrl+C to open it in your browser."])
     GameTooltip:Show()
 end)
 copyLink:SetScript("OnLeave", ex.HideGTT)
@@ -357,6 +331,34 @@ end
 
 local function Button(index)
     return TalentButton(canvas, buttons, index)
+end
+
+local pvpButtons = {}
+mod.pvpButtons = pvpButtons
+
+-- Keep selected PvP talents in the header alongside the regular talent trees.
+local function DrawPvPTalents(tree, right, y)
+    local nodes = tree and tree.nodes or {}
+    for index, node in ipairs(nodes) do
+        local button = TalentButton(page, pvpButtons, index, true)
+        button.node = node
+        button:SetSize(18, 18)
+        button:ClearAllPoints()
+        button:SetPoint("TOPRIGHT", -right - (#nodes - index) * 22, y)
+        ns.SetTalentIcon(button.icon, node.entry)
+        button.icon:SetDesaturated(false)
+        button.border:SetSize(22, 22)
+        button.border:SetVertexColor(1, 0.82, 0)
+        button.border:Show()
+        button.rank:Hide()
+        button:Show()
+    end
+    for index = #nodes + 1, #pvpButtons do
+        if GameTooltip:GetOwner() == pvpButtons[index] then GameTooltip:Hide() end
+        pvpButtons[index].node = nil
+        pvpButtons[index]:Hide()
+    end
+    return #nodes > 0 and #nodes * 22 + 4 or 0
 end
 
 local function TreeIcon(tree, data)
@@ -506,6 +508,10 @@ function mod:Draw()
         return
     end
     local trees = ns.TalentTabs(data, ex.info.classFixed)
+    local pvpTree
+    if C.isRetail and trees[#trees] and trees[#trees].role == "pvp" then
+        pvpTree = table.remove(trees)
+    end
     self.displayTrees = trees
     if selectedKey then
         local found = false
@@ -536,18 +542,16 @@ function mod:Draw()
     if C.isRetail then layout = RetailLayout(trees) end
     local center
     if expanded then
-        local width = math.max(100, page:GetWidth() - 20)
-        local showBuild = build:IsShown() and buildText ~= "" and (copyMode ~= "link" or link)
         local showLoading = data.state == "loading" and not C.isForever
-        local top = (showBuild or showLoading) and 70 or 40
+        local top = showLoading and 70 or 40
         local height = math.max(100, page:GetHeight() - top - 8)
         local pageTop = (page:GetTop() or 0) - (ex:GetTop() or 0)
         local headingCenter = pageTop - SPEC_ICON_INSET - SPEC_ICON_SIZE / 2
         local ready = page:IsShown() and (layout ~= nil or (not C.isRetail and HasThreeTrees(trees)))
-        center = expanded:Update(ready, width + 2, height, pageTop - top, headingCenter, layout)
+        center = expanded:Update(ready, height, pageTop - top, headingCenter, layout)
         if center then
             for _, panel in ipairs(expanded.panels) do
-                if panel.treeIndex then DrawExtraTree(panel, trees[panel.treeIndex], data, width, height) end
+                if panel.treeIndex then DrawExtraTree(panel, trees[panel.treeIndex], data, panel.canvasWidth, height) end
             end
         end
     end
@@ -584,6 +588,8 @@ function mod:Draw()
     subtitle:SetText(heading)
     subtitle:SetShown(not compact)
     local icon = (C.isForever and backdropTree and backdropTree.icon) or data.specIcon
+    specIcon:ClearAllPoints()
+    specIcon:SetPoint("TOPLEFT", 12, -SPEC_ICON_INSET + (center and SPEC_HEADING_RISE or 0))
     if compact then
         specIcon:Hide()
     elseif center then
@@ -661,6 +667,9 @@ function mod:Draw()
     copy:ClearAllPoints()
     copy:SetPoint("TOPRIGHT", hasLink and (-buttonRight - 4 - copyLink:GetWidth()) or -buttonRight, buttonY)
 
+    local pvpRight = actionsInTabs and buttonRight + actionsWidth + 6 or 8
+    local pvpBelow = actionsInTabs and pvpTree and page:GetWidth() - pvpRight - #pvpTree.nodes * 22 < 64
+    local pvpWidth = DrawPvPTalents(pvpTree, pvpBelow and 12 or pvpRight, pvpBelow and -4 or 26)
     local visibleTabs, widths, totalWidth = {}, {}, 0
     for index, tree in ipairs(trees) do
         local tab = tabs[index]
@@ -693,9 +702,9 @@ function mod:Draw()
             totalWidth = totalWidth + widths[index]
         end
     end
-    local tabRight = actionsInTabs and actionsWidth > 0 and buttonRight + 6 + actionsWidth or 8
+    local tabRight = (actionsInTabs and actionsWidth > 0 and buttonRight + 6 + actionsWidth or 8) + (pvpBelow and 0 or pvpWidth)
     local available = C.isMists and math.min(page:GetWidth() - 100, math.max(110, page:GetWidth() * 0.45))
-        or math.max(1, page:GetWidth() - (actionsInTabs and tabRight + 8 or 58))
+        or math.max(1, page:GetWidth() - (actionsInTabs and tabRight + 8 or 58 + pvpWidth))
     local tabCount = #visibleTabs
     local minimum = math.min(56, available / math.max(1, tabCount))
     local shrink = totalWidth > available
@@ -775,7 +784,6 @@ function mod:Draw()
     for _, row in pairs(mod.mistsRows or {}) do
         row:Hide()
     end
-    build.buildString = buildText
     if C.isMists then
         subtitle:ClearAllPoints()
         subtitle:SetPoint("TOPLEFT", 38, -8)
@@ -784,10 +792,11 @@ function mod:Draw()
         subtitle:SetWordWrap(true)
     else
         local right = not actionsInTabs and actionsWidth > 0 and 16 + actionsWidth or 12
+        if pvpBelow then right = right + pvpWidth end
         subtitle:ClearAllPoints()
         if center then
             subtitle:SetPoint("LEFT", specIcon, "RIGHT", 6, 0)
-            subtitle:SetPoint("RIGHT", page, "TOPRIGHT", -right, -SPEC_ICON_INSET - SPEC_ICON_SIZE / 2)
+            subtitle:SetPoint("RIGHT", page, "TOPRIGHT", -right, -SPEC_ICON_INSET - SPEC_ICON_SIZE / 2 + SPEC_HEADING_RISE)
             subtitle:SetHeight(SPEC_ICON_SIZE)
             subtitle:SetJustifyV("MIDDLE")
         else
@@ -800,17 +809,6 @@ function mod:Draw()
         subtitle.expanded = center ~= nil
         subtitle:SetWordWrap(true)
         subtitle:SetNonSpaceWrap(true)
-    end
-    build.copyText = (copyMode == "link" and link or nil) or build.buildString
-    if copyMode == "link" and not link then
-        build:Hide()
-        copyMode = "build"
-    end
-    if build:GetText() ~= build.copyText then
-        build:SetText(build.copyText)
-    end
-    if build.buildString == "" and (copyMode ~= "link" or not link) then
-        build:Hide()
     end
     if C.isMists then
         local glyphs = ex:GetModuleFromToken("Glyphs")
@@ -835,8 +833,8 @@ function mod:Draw()
         message = ""
     end
     status:SetText(message)
-    status:SetShown(not build:IsShown() and message ~= "")
-    local top = (build:IsShown() or message ~= "") and 70 or 40
+    status:SetShown(message ~= "")
+    local top = message ~= "" and 70 or 40
     scroll:ClearAllPoints()
     scroll:SetPoint("TOPLEFT", 10, -top)
     scroll:SetPoint("BOTTOMRIGHT", -10, 8)
@@ -893,8 +891,6 @@ end)
 
 -- Release transient view state when its controls are hidden.
 page:SetScript("OnHide", function()
-    build:ClearFocus()
-    build:Hide()
     backdrop:Hide()
     ex.details:SetShown(detailsShown)
     ns.Roles.Update()
@@ -927,7 +923,6 @@ function mod:OnInspect(unit)
     if not (C.isMists and selectedKey == "glyphs" and page:IsShown()) then
         selected, selectedKey = 1, nil
     end
-    copyMode = "build"
     ex.talentData = ns.Talents.LowLevelData(unit)
         or { state = "loading", trees = {}, message = "Waiting for talent data." }
     if C.isMists then
@@ -961,7 +956,6 @@ end
 
 -- Clear talent data and hide stale controls.
 function mod:OnClearInspect()
-    build:ClearFocus()
     self.selectedGroup = nil
     ex.talentData = nil
     if C.isMists then
@@ -1068,7 +1062,6 @@ function mod:OnCacheLoaded(entry)
     if not (C.isMists and selectedKey == "glyphs" and page:IsShown()) then
         selected, selectedKey = 1, nil
     end
-    copyMode = "build"
     local snapshot = entry.Talents
     if C.isForever and C.IsTable(snapshot) and snapshot.groupingVersion ~= 2 then
         snapshot = nil

@@ -38,7 +38,6 @@
     <Script file="Services\FrameArt.lua"/>
     <Script file="Services\Roles.lua"/>
     <Script file="Services\ClassIcon.lua"/>
-    <Script file="Services\Friends.lua"/>
     <Script file="Services\ClassicArt.lua"/>
     <Script file="Modules\itemslots.lua"/>
     <Script file="Modules\config.lua"/>
@@ -57,6 +56,7 @@
     <Script file="Modules\professions.lua"/>
     <Script file="Modules\modlist.lua"/>
     <Script file="Modules\equipment.lua"/>
+    <Script file="Services\Friends.lua"/>
     <Script file="Services\Inspector.lua"/>
     <Script file="InspectEntry.lua"/>
     <Script file="Services\Broker.lua"/>

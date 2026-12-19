@@ -431,6 +431,7 @@ function G.Item(link, unit, slot, result, slotName)
         end
     end
     local scanned, baseSeen = {}, {}
+    local scanSets = result.setTooltipCache ~= nil
     local setID = result.itemSetIDs and result.itemSetIDs[slotName or slot]
     local setName = setID and result.itemSetNames[setID]
     local setCount = setID and result.equippedSetCounts[setID]
@@ -441,7 +442,7 @@ function G.Item(link, unit, slot, result, slotName)
     if not setCount and C.IsTable(expected) then
         setCount = C.Number(expected.count)
     end
-    if setName then
+    if scanSets and setName then
         setMaximum, setLinkResolved, tooltipSetName = resolveSetMaximum(link, setID, setName, setCount, result)
         setName = setName or tooltipSetName
     end
@@ -467,14 +468,16 @@ function G.Item(link, unit, slot, result, slotName)
                     setCount = (setID and result.equippedSetCounts[setID])
                         or (inventory and unit and tonumber(count))
                         or (C.IsTable(expected) and C.Number(expected.count))
-                    setMaximum, setLinkResolved, tooltipSetName = resolveSetMaximum(
-                        link, setID, setName, setCount, result
-                    )
-                    setName = setName or tooltipSetName
-                    if setMaximum and setMaximum > 0 and setCount then
-                        result.sets[setName] = { count = setCount, max = setMaximum }
-                    elseif unit and not setCount then
-                        result.statsPartial = true
+                    if scanSets then
+                        setMaximum, setLinkResolved, tooltipSetName = resolveSetMaximum(
+                            link, setID, setName, setCount, result
+                        )
+                        setName = setName or tooltipSetName
+                        if setMaximum and setMaximum > 0 and setCount then
+                            result.sets[setName] = { count = setCount, max = setMaximum }
+                        elseif unit and not setCount then
+                            result.statsPartial = true
+                        end
                     end
                 else
                     local color = C.IsTable(line.leftColor) and line.leftColor
@@ -543,7 +546,7 @@ function G.Item(link, unit, slot, result, slotName)
             end
         end
     end
-    if (setID or setName) and (not setName or not setMaximum) then
+    if scanSets and (setID or setName) and (not setName or not setMaximum) then
         result.setsIncomplete = true
     end
     -- Forever tooltip percentages are authoritative; raw ratings are different units.

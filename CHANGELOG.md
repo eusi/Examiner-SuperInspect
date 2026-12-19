@@ -4,6 +4,14 @@ Changes to sAks/eusi's Examiner (SuperInspect) fork, newest first.
 
 Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
 
+## [2.3.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.3.0) - 2026-12-19
+
+- **NEW:** WoW Armory links for inspected characters.
+- **TWEAK:** Talent build and link copying now opens a popup.
+- **TWEAK:** Expanded talent view is now the default, with narrower side panels and layout fixes.
+- **TWEAK:** Player actions and Armory links can be toggled in Modules.
+- **FIX:** Total PvP rank progress for inspected players on Forever.
+
 ## [2.2.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.2.0) - 2026-12-15
 
 - **NEW:** Classic, Expanded (full-size) and Compact talent views, configurable in Settings.

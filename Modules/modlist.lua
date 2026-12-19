@@ -15,7 +15,7 @@ if ns.blocked then
 end
 local ex, L = ns.ex, ns.L
 local mod = ex:CreateModule("More", L["More"])
-mod.help = L["Shows additional modules, such as settings.\nShift-click: reopen the last menu page."]
+mod.help = L["Access settings, manage modules (tabs) and browse cached players."]
 mod:CreatePage(false, L["More"])
 mod:HasButton(true)
 local controls = ex:CreateModule("Modules", L["Modules"])
@@ -53,6 +53,8 @@ local catalog = {
         "Achievement_General",
         L["Shows achievements, completion status, points, and rewards."],
     },
+    { "PlayerActions", "Player Actions", "Achievement_GuildPerk_EverybodysFriend" },
+    { "Armory", "WoW Armory link", "INV_Misc_Book_11" },
 }
 controls.catalog = catalog
 local navigation = {
@@ -77,6 +79,13 @@ local function PaintRow(row, entry)
     row.name:SetText(module and module.title or L[entry[2]])
     row.name:SetTextColor(module and 1 or 0.5, module and 1 or 0.5, module and 1 or 0.5)
     ex:SetModuleIcon(row.icon,entry[1],entry[3],ns.Compat.Icon(module and module.icon))
+    if entry[1] == "Armory" then
+        row.icon:SetSize(23, 11.5)
+        row.icon:SetTexCoord(0, 1, 0, 1)
+    else
+        row.icon:SetSize(23, 23)
+        row.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    end
     row.icon:SetDesaturated(not module)
     if row.check then
         row.check:SetChecked(module ~= nil and module:IsEnabled())

@@ -729,7 +729,7 @@ function mod:UpdateTalents()
     local ready = self.hasData and count == 3 and TalentCount(1) > 0 and TalentCount(2) > 0 and TalentCount(3) > 0
     local headingCenter = top + TREE_ICON_GAP + TREE_ICON_SIZE / 2
     local fullWidth, fullHeight = expandedCanvas:GetWidth(), expandedCanvas:GetHeight()
-    local center = expanded:Update(ready, fullWidth + 2, fullHeight, top, headingCenter)
+    local center = expanded:Update(ready, fullHeight, top, headingCenter)
     treeTitle:SetShown(center ~= nil)
     treeIcon:SetShown(center ~= nil)
     sc:SetShown(self.hasData and not (expanded.compact or center))
@@ -782,7 +782,9 @@ function mod:UpdateTalents()
         ExaminerNS.CenterLegacyTalentHeading(treeTitle, treeIcon, bounds, 0, headingY, fullWidth - 60)
         local grid = FitTalentGrid(fullWidth, fullHeight, rows, false)
         DrawTree(center, expandedCanvas, expandedCanvas, expandedButtons, grid)
-        for _, panel in ipairs(expanded.panels) do DrawExtraTree(panel, trees[panel.treeIndex], grid) end
+        for _, panel in ipairs(expanded.panels) do
+            DrawExtraTree(panel, trees[panel.treeIndex], FitTalentGrid(panel.canvasWidth, fullHeight, rows, false))
+        end
         return
     end
     if expanded.compact then

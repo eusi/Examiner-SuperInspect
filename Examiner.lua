@@ -153,12 +153,6 @@ ex.options = {
         tip = ExaminerNS.L["Shows item levels without holding Alt."],
     },
     {
-        var = "showPlayerActions",
-        default = true,
-        label = ExaminerNS.L["Show Player Actions"],
-        tip = ExaminerNS.L["Shows friend, group invite and whisper buttons for the displayed player."],
-    },
-    {
         var = "gamepadClose",
         default = true,
         label = ExaminerNS.L["Gamepad: Close with B/Circle"],
@@ -208,6 +202,25 @@ StaticPopupDialogs[appearanceNoticeKey] = {
     whileDead = true,
     hideOnEscape = false,
 }
+
+local talentViewNoticeKey = modName .. "_TALENT_VIEW_230"
+StaticPopupDialogs[talentViewNoticeKey] = {
+    text = "Examiner 2.3.0\n\n" .. ExaminerNS.F("\"Expanded\" is now the default talent view. You can switch back to \"Classic\" or another view at any time under %s > %s > Talent view.",
+        ExaminerNS.L["More"], ExaminerNS.L["Settings"]),
+    button1 = OKAY,
+    OnAccept = function(self, savedConfig)
+        savedConfig.talentViewNotice230Acknowledged = true
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = false,
+}
+
+function ExaminerNS.ShowTalentViewNotice()
+    if cfg and not cfg.talentViewNotice230Acknowledged and not StaticPopup_Visible(talentViewNoticeKey) then
+        StaticPopup_Show(talentViewNoticeKey, nil, nil, cfg)
+    end
+end
 
 -- Handle an unmodified controller Back/B locally, without replacing game bindings.
 local function Examiner_OnGamePadButtonDown(self, button)
@@ -299,8 +312,11 @@ function ex:VARIABLES_LOADED(event)
         cfg.caching = { Core = true, Talents = false, PvP = false, Guild = false, Glyphs = false, Professions = false }
     end
     self.cfg = cfg
-    if not ExaminerNS.talentViewLabels[Compat.Text(cfg.talentView)] then
-        cfg.talentView = cfg.expandTalents == true and "expanded" or "standard"
+    if not cfg.talentView230Migrated then
+        cfg.talentView = "expanded"
+        cfg.talentView230Migrated = true
+    elseif not ExaminerNS.talentViewLabels[Compat.Text(cfg.talentView)] then
+        cfg.talentView = "expanded"
     end
     cfg.expandTalents = nil
     ExaminerNS.Appearance.Normalize(cfg)
@@ -315,6 +331,10 @@ function ex:VARIABLES_LOADED(event)
     cfg.disabledModules.Cache = nil
     cfg.disabledModules.Modules = nil
     cfg.disabledModules.Glyphs = nil
+    if cfg.disabledModules.PlayerActions == nil and type(cfg.showPlayerActions) == "boolean" then
+        cfg.disabledModules.PlayerActions = not cfg.showPlayerActions
+    end
+    cfg.showPlayerActions = nil
     -- LOAD DEFAULTS
 
     if cfg.showBackground == nil then

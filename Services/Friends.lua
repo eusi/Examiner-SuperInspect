@@ -10,7 +10,29 @@ if ns.blocked then return end
 local ex, C, L = ns.ex, ns.Compat, ns.L
 local F = {}
 ns.Friends = F
+local playerActions = ex:CreateModule("PlayerActions", L["Player Actions"])
+playerActions.help = L["Shows friend, group invite and whisper buttons for the displayed player."]
+playerActions.toggleHelp = playerActions.help
+local armoryVersion = C.isForever and "forever" or C.isRetail and "worldsoul"
+    or C.isTBC and "classicann" or C.isMists and "classic" or C.isEra and "classic1x"
+local armoryModule
+if armoryVersion then
+    armoryModule = ex:CreateModule("Armory", L["WoW Armory link"])
+    armoryModule.help = L["Shows the link to this player’s WoW Armory profile. Copy it to open it in your browser."]
+    armoryModule.toggleHelp = armoryModule.help
+end
 local ACTION_WIDTH, ACTION_HEIGHT, ACTION_STEP = 24, 22, 26
+local ARMORY_REGIONS = {
+    [1] = "us", [2] = "kr", [3] = "eu", [4] = "tw",
+    [41] = "us", [42] = "kr", [43] = "eu", [44] = "tw",
+    [81] = "us", [82] = "kr", [83] = "eu", [84] = "tw",
+}
+local NAMED_ARMORY_REGIONS = { US = "us", EU = "eu", KR = "kr", TW = "tw" }
+local ARMORY_LOCALES = {
+    enUS = "en-us", enGB = "en-gb", deDE = "de-de", esES = "es-es", esMX = "es-mx",
+    frFR = "fr-fr", itIT = "it-it", koKR = "ko-kr", ptBR = "pt-br", ruRU = "ru-ru",
+    zhCN = "zh-cn", zhTW = "zh-tw",
+}
 
 -- Build a compact action using the same material and hover path as icon tabs.
 local function CreateAction(texture, fill)
@@ -39,7 +61,67 @@ end
 local button = CreateAction("Interface\\Icons\\Achievement_Reputation_01", true)
 local group = CreateAction("Interface\\Icons\\INV_Misc_GroupNeedMore", true)
 local whisper = CreateAction("Interface\\GossipFrame\\GossipGossipIcon")
-F.button, F.groupButton, F.whisperButton = button, group, whisper
+local armoryIcon = C.isRetail and "Interface\\Glues\\Common\\Glues-WoW-Logo"
+    or "Interface\\Glues\\Common\\Glues-WoW-ClassicLogo"
+if armoryModule then armoryModule.icon = armoryIcon end
+local armory = CreateAction(armoryIcon)
+armory.actionIconWidth, armory.actionIconHeight = 22, 11
+F.button, F.groupButton, F.whisperButton, F.armoryButton = button, group, whisper, armory
+
+local function ArmorySlug(value)
+    value = value:gsub("^%s*(.-)%s*$", "%1"):lower():gsub("'", ""):gsub("%s+", "-")
+    return value:gsub("([^%w%-])", function(character)
+        return format("%%%02X", string.byte(character))
+    end)
+end
+
+-- Resolve the portal region when Forever returns a nonstandard region ID.
+local function ArmoryRegion()
+    local regionID = C.Number(C.Try(GetCurrentRegion))
+    local region = ARMORY_REGIONS[regionID]
+    local regionName = C.Text(C.Try(GetCurrentRegionName))
+    if regionName and regionName ~= "" then
+        region = region or NAMED_ARMORY_REGIONS[regionName:upper()]
+    end
+    if region then return region end
+    local portal = C.Text(C.Try(GetCVar, "portal"))
+    return portal and NAMED_ARMORY_REGIONS[portal:upper()]
+end
+
+-- Match the website language to the installed game locale.
+local function ArmoryLocale()
+    return ARMORY_LOCALES[C.Text(C.Try(GetLocale))] or "en-us"
+end
+
+local function ArmoryLink()
+    if not armoryVersion or ex.unitType == 1 or not C.Text(ex.info.classFixed) then return end
+    local region = ArmoryRegion()
+    local name, secondaryName = C.Text(ex.info.name), C.Text(ex.info.realm)
+    if not region or not name or name == "" or name == (UNKNOWN or "Unknown") then return end
+    if (C.Number(ex.info.level) or 0) < 10 then return end
+
+    if C.isForever then
+        local lastName = name:match("(%S+)$")
+        if secondaryName and secondaryName ~= "" and (not lastName or lastName:lower() ~= secondaryName:lower()) then
+            name = name .. " " .. secondaryName
+        end
+        return "https://worldofwarcraft.blizzard.com/" .. ArmoryLocale() .. "/forever/" .. region
+            .. "/armory/character/" .. ArmorySlug(name)
+    end
+
+    local realm = secondaryName
+    local localRealm = C.Text(C.Try(GetRealmName))
+    local normalizedRealm = C.Text(C.Try(GetNormalizedRealmName))
+    -- The Armory uses hyphenated realm slugs, so retain the spaces in the local realm name.
+    if localRealm and localRealm ~= "" and (not realm or realm == "" or realm == normalizedRealm) then
+        realm = localRealm
+    elseif not realm or realm == "" then
+        realm = normalizedRealm
+    end
+    if not realm or realm == "" then return end
+    return "https://worldofwarcraft.blizzard.com/" .. ArmoryLocale() .. "/" .. armoryVersion .. "/" .. region
+        .. "/armory/character/" .. ArmorySlug(realm) .. "/" .. ArmorySlug(name)
+end
 
 --------------------------------------------------------------------------------------------------------
 --                                         Player Identity                                            --
@@ -200,8 +282,8 @@ end
 
 -- Dock available action tabs upward and close gaps left by unavailable actions.
 function F.Update()
-    if not ex.cfg then button:Hide(); group:Hide(); whisper:Hide(); return end
-    local name = ex.cfg.showPlayerActions ~= false and DisplayedName() or nil
+    if not ex.cfg then button:Hide(); group:Hide(); whisper:Hide(); armory:Hide(); return end
+    local name = playerActions:IsEnabled() and DisplayedName() or nil
     local add = FriendAction(name)
     local friend = name and IsFriend(name)
     local visible = name ~= nil and type(add) == "function" and not friend
@@ -209,7 +291,7 @@ function F.Update()
     local x = ex.cfg.style == "modern" and 65 or 71
     local y = bounds == ex and -12 or 0
     -- Dock to each style's visible upper frame edge, using compact native art.
-    if ns.Appearance.TexturedStyle() then y = y + 4
+    if ns.Appearance.TexturedStyle() and C.isForever then y = y + 4
     elseif ex.cfg.style == "classic" then y = y - 1 end
     if bounds ~= ex then x = x - 12 end
     button.playerName = visible and name or nil
@@ -223,10 +305,13 @@ function F.Update()
     local whisperVisible = name ~= nil and type(WhisperFunction()) == "function" and not KnownOffline(name)
     whisper.playerName = whisperVisible and name or nil
     whisper:SetShown(whisperVisible); whisper:SetEnabled(whisperVisible)
+    local armoryVisible = armoryModule ~= nil and armoryModule:IsEnabled() and ArmoryLink() ~= nil
+    armory:SetShown(armoryVisible)
+    armory:SetEnabled(armoryVisible)
     ex.title:SetWidth(0)
     ex.title:SetMaxLines(0)
     local offset = x
-    for _, action in ipairs({whisper, group, button}) do
+    for _, action in ipairs({whisper, group, button, armory}) do
         action:ClearAllPoints()
         action:SetPoint("BOTTOMLEFT", bounds, "TOPLEFT", offset, y)
         if action:IsShown() then offset = offset + ACTION_STEP end
@@ -234,7 +319,7 @@ function F.Update()
         local inset = action.fillActionIcon and ex.cfg.style ~= "modern" and action.CreateMaskTexture
             and ns.FrameArt.Atlas("common-sidetab") and ns.FrameArt.Atlas("common-sidetab-mask")
         local size = action.actionIconSize
-        action.navigationIcon:SetSize(size, size)
+        action.navigationIcon:SetSize(action.actionIconWidth or size, action.actionIconHeight or size)
         action.navigationIcon:ClearAllPoints()
         local iconY = action == whisper and -2 or (inset or ex.cfg.style == "modern") and -1 or 0
         action.navigationIcon:SetPoint("CENTER", 0, iconY)
@@ -246,6 +331,30 @@ function F.Update()
     end
     ns.FrameArt.ModernDock(ex)
 end
+
+playerActions.OnToggle = F.Update
+if armoryModule then armoryModule.OnToggle = F.Update end
+
+armory:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:ClearLines()
+    GameTooltip:SetText(L["WoW Armory link"], 1, 0.82, 0)
+    GameTooltip:AddLine(L["Shows the link to this player’s WoW Armory profile. Copy it to open it in your browser."], 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+armory:SetScript("OnClick", function()
+    if not ex.cfg or not armoryModule or not armoryModule:IsEnabled() then return end
+    local url = ArmoryLink()
+    if not url then return end
+    local library = LibStub and LibStub("LibFroznFunctions-1.0", true)
+    if not library or type(library.ShowPopupWithTextAndEditBox) ~= "function" then return end
+    library:ShowPopupWithTextAndEditBox({
+        prompt = L["Copy the Armory link with Ctrl+C."],
+        lockedText = url,
+        iconFile = "Interface\\Icons\\INV_Misc_Book_11",
+        acceptButtonText = CLOSE,
+    })
+end)
 
 -- Explain the action using the same identity that a click will resolve again.
 function F.ShowTooltip()
@@ -263,7 +372,7 @@ end
 
 -- Add only the currently displayed player after a deliberate button click.
 button:SetScript("OnClick", function()
-    if not ex.cfg or ex.cfg.showPlayerActions == false then return end
+    if not ex.cfg or not playerActions:IsEnabled() then return end
     local name = DisplayedName()
     local add, identity = FriendAction(name)
     if name and type(add) == "function" and not IsFriend(name) then add(identity) end
@@ -282,7 +391,7 @@ group:SetScript("OnEnter", function(self)
 end)
 -- Recheck both identity and permissions immediately before sending one invitation.
 group:SetScript("OnClick", function()
-    if not ex.cfg or ex.cfg.showPlayerActions == false then return end
+    if not ex.cfg or not playerActions:IsEnabled() then return end
     local name, invite = DisplayedName(), InviteFunction()
     if name and type(invite) == "function" and not InviteReason(name) then invite(name) end
     F.Update()
@@ -296,12 +405,12 @@ whisper:SetScript("OnEnter", function(self)
 end)
 -- Resolve the displayed identity again when opening the chat input.
 whisper:SetScript("OnClick", function()
-    if not ex.cfg or ex.cfg.showPlayerActions == false then return end
+    if not ex.cfg or not playerActions:IsEnabled() then return end
     local name, compose = DisplayedName(), WhisperFunction()
     if name and type(compose) == "function" and not KnownOffline(name) then compose(name) end
     F.Update()
 end)
-for _, action in ipairs({button, group, whisper}) do ns.Appearance.RegisterButton(action) end
+for _, action in ipairs({button, group, whisper, armory}) do ns.Appearance.RegisterButton(action) end
 for _, event in ipairs({"FRIENDLIST_UPDATE", "GROUP_ROSTER_UPDATE", "PARTY_LEADER_CHANGED"}) do button:RegisterEvent(event) end
 for _, event in ipairs({"BN_FRIEND_INFO_CHANGED", "BN_FRIEND_LIST_SIZE_CHANGED", "BN_FRIEND_ACCOUNT_ONLINE",
     "BN_FRIEND_ACCOUNT_OFFLINE", "BN_CONNECTED", "BN_DISCONNECTED", "UNIT_CONNECTION"}) do C.Try(button.RegisterEvent, button, event) end

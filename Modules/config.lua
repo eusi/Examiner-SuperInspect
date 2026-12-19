@@ -502,7 +502,6 @@ end
 -- Apply changed preferences to the settings display.
 function mod:OnConfigChanged(var, value)
     if var == "showMinimapButton" then ExaminerNS.Minimap.Update() end
-    if var == "showPlayerActions" and ExaminerNS.Friends then ExaminerNS.Friends.Update() end
     if var == "font" and self.fontDropDown then
         local label = ExaminerNS.L["Default"]
         for _, choice in ipairs(ExaminerNS.Fonts.GetChoices()) do

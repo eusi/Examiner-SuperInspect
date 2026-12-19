@@ -10,9 +10,10 @@ if ns.blocked then return end
 local legacy = ns.Compat.talentKind == "classic"
 
 local HEADER, COMPACT_HEADER, SIDE_PADDING, DURATION = 24, 48, 8, 0.17
+local SIDE_CANVAS_WIDTH = 220
 local COMPACT_HEADER_RISE = 10
 local HEADING_LEFT, HEADER_TOP_PADDING = 12, 10
-local HEADING_Y = -4 - HEADER_TOP_PADDING
+local HEADING_Y = -4 - HEADER_TOP_PADDING + (ns.Compat.isRetail and 6 or 0)
 local COMPACT_ICON = 14
 local FRAME_TOP, FRAME_BOTTOM = 16, 8
 local LEGACY_DOCK_X = -2
@@ -341,29 +342,35 @@ end
 function Expanded:Arrange()
     local ex = ns.ex
     local bounds = ex.styleSkin and ex.styleSkin.bounds or ex
+    local foreverClassic = ns.Compat.isForever and ex.cfg.style == "classic"
     -- Align the classic side rims with the visible chrome inside the frame bounds.
     local dockX = legacy and ex.cfg.style ~= "modern" and LEGACY_DOCK_X or 0
+    local rightDockX = ns.Compat.isRetail and ex.cfg.style == "classic" and -5
+        or foreverClassic and LEGACY_DOCK_X or dockX
     local top = (ex:GetTop() or 0) - (bounds:GetTop() or ex:GetTop() or 0) + self.top
     local rightInset = 0
     if ex.cfg.menuStyle == "iconsRight" then
         local edge = bounds:GetRight()
         for _, button in ipairs(ex.buttons) do
             local right = button:IsShown() and button:GetRight()
-            if edge and right then rightInset = math.max(rightInset, right - (edge + dockX)) end
+            if edge and right then rightInset = math.max(rightInset, right - (edge + rightDockX)) end
         end
     end
     local palette = ns.Appearance.Palette()
     local frameInset = ex.cfg.style == "modern" and 1 or 3
-    local metal = legacy and ex.cfg.style ~= "modern" or ns.Appearance.TexturedStyle() and not ns.ClassicArt
+    local artworkInset = ns.Compat.isRetail and math.max(0, frameInset - 2) or frameInset
+    local artworkTopInset = ex.cfg.style == "modern" and artworkInset or frameInset
+    local compactMetal = legacy or foreverClassic
+    local metal = compactMetal and ex.cfg.style ~= "modern" or ns.Appearance.TexturedStyle() and not ns.ClassicArt
     local topBleed, bottomBleed = metal and FRAME_TOP or 0, metal and FRAME_BOTTOM or 0
     for index, bank in ipairs(self.banks) do
         local side = bank.side
         local inset = side > 0 and rightInset or 0
         local panel = self.panels[index]
-        bank.width = panel.treeIndex and (self.width + inset) or 0
+        bank.width = panel.treeIndex and self.width or 0
         local anchor = side < 0 and "TOPRIGHT" or "TOPLEFT"
         bank.clip:ClearAllPoints()
-        bank.clip:SetPoint(anchor, bounds, side < 0 and "TOPLEFT" or "TOPRIGHT", dockX, top + topBleed)
+        bank.clip:SetPoint(anchor, bounds, side < 0 and "TOPLEFT" or "TOPRIGHT", side < 0 and dockX or rightDockX, top + topBleed)
         local clipHeight = self.height + topBleed + bottomBleed
         if bank.width > 0 then
             bank.clip:SetSize(bank.width, clipHeight)
@@ -372,10 +379,11 @@ function Expanded:Arrange()
             panel:SetPoint("TOPLEFT", bank.track, "TOPLEFT", 0, -topBleed)
             panel:SetSize(bank.width, self.height)
             panel.artwork:ClearAllPoints()
-            panel.artwork:SetPoint("TOPLEFT", frameInset, -frameInset)
-            panel.artwork:SetPoint("BOTTOMRIGHT", -frameInset, frameInset)
-            panel.artworkWidth = bank.width - 2 * frameInset
-            panel.artworkHeight = self.height - 2 * frameInset
+            panel.artwork:SetPoint("TOPLEFT", artworkInset, -artworkTopInset)
+            panel.artwork:SetPoint("BOTTOMRIGHT", -artworkInset, artworkInset)
+            panel.artworkWidth = bank.width - 2 * artworkInset
+            panel.artworkHeight = self.height - artworkTopInset - artworkInset
+            panel.canvasWidth = math.max(100, SIDE_CANVAS_WIDTH - inset)
             panel.body:SetPoint("TOPLEFT", SIDE_PADDING + inset, -self.bodyOffset)
             if legacy then
                 panel.headingInset, panel.headingY = inset, HEADING_Y
@@ -386,7 +394,8 @@ function Expanded:Arrange()
                 panel.title:SetPoint("TOPRIGHT", -SIDE_PADDING, HEADING_Y)
             end
             ColorPanelFill(panel.fill, ex.cfg.style, palette)
-            ns.FrameArt.DockedPanel(panel.rim or panel, ex.cfg.style, palette, legacy)
+            -- Native top pieces include a title band. Keep it behind the tree artwork.
+            ns.FrameArt.DockedPanel(panel.rim, ex.cfg.style, palette, compactMetal, panel)
         end
     end
 end
@@ -440,10 +449,10 @@ function Expanded:ClearContent(pending)
     end
 end
 
-function Expanded:Update(ready, width, bodyHeight, bodyTop, headingCenter, layout)
+function Expanded:Update(ready, bodyHeight, bodyTop, headingCenter, layout)
     local fadeBackground = self.holding
     self.holding = nil
-    self.width = width + (SIDE_PADDING - 1) * 2
+    self.width = SIDE_CANVAS_WIDTH + SIDE_PADDING * 2
     self.top = headingCenter + HEADER / 2 + HEADER_TOP_PADDING
     self.bodyOffset = self.top - bodyTop
     self.height = bodyHeight + self.bodyOffset + SIDE_PADDING
@@ -452,13 +461,14 @@ function Expanded:Update(ready, width, bodyHeight, bodyTop, headingCenter, layou
         self.button:ClearAllPoints()
         local bottom = ns.ex.cfg.menuStyle == "classic" and 24 or 2
         self.button:SetPoint("BOTTOMLEFT", self.page, "BOTTOMLEFT", self.buttonX, bottom)
+        if self.page:IsVisible() and ns.ex:IsVisible() then ns.ShowTalentViewNotice() end
     end
     if ready and self.mode == "compact" then self.compact = true else self:HideCompact() end
     for index, column in ipairs(self.button.columns) do
         if self.mode == ns.talentViewModes[index] then column:SetColorTexture(1, 0.82, 0, 1)
         else column:SetColorTexture(1, 1, 1, 0.65) end
     end
-    if self.mode == "expanded" and ready and width > 0 and bodyHeight > 0 then
+    if self.mode == "expanded" and ready and bodyHeight > 0 then
         self.center = layout and layout.center or 2
         for index, panel in ipairs(self.panels) do
             panel.fadeBackground = fadeBackground and self.banks[index].width > 0
@@ -495,14 +505,11 @@ function ns.CreateExpandedTalents(page, redraw, buttonX)
         local panel = CreatePanel(bank.track, HEADER)
         -- Leave the two background layers below the right-hand navigation buttons.
         panel:SetFrameLevel(level)
-        panel.content:SetFrameLevel(level + 3)
-        if legacy then
-            panel.rim = CreateFrame("Frame", nil, panel)
-            panel.rim:SetAllPoints(panel)
-            panel.rim:SetFrameLevel(level + 3)
-            panel.rim:EnableMouse(false)
-            panel.content:SetFrameLevel(level + 4)
-        end
+        panel.rim = CreateFrame("Frame", nil, panel)
+        panel.rim:SetAllPoints(panel)
+        panel.rim:SetFrameLevel(level + 3)
+        panel.rim:EnableMouse(false)
+        panel.content:SetFrameLevel(level + 4)
         panel:SetPoint("TOPLEFT")
         panel.treeIndex = index == 1 and 1 or 3
         view.panels[index] = panel

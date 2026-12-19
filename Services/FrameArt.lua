@@ -52,7 +52,7 @@ function Art.Show(pieces, shown)
 end
 
 -- Paint the main portrait frame or the matching portraitless panel border.
-function Art.MetalFrame(parent, bounds, cache, shown, panelStyle)
+function Art.MetalFrame(parent, bounds, cache, shown, panelStyle, headerParent)
     cache = cache or {native = {}, fallback = FallbackFrame(parent, bounds, panelStyle)}
     Art.Show(cache.native, false)
     Art.Show(cache.fallback, false)
@@ -73,7 +73,8 @@ function Art.MetalFrame(parent, bounds, cache, shown, panelStyle)
     cache.available = available
     if not available then Art.Show(cache.fallback, true); return cache end
     for key, atlas in pairs(atlases) do
-        local piece = cache.native[key] or parent:CreateTexture(nil, panelStyle and "BORDER" or "OVERLAY", nil, 3)
+        local owner = headerParent and key:sub(1, 3) == "Top" and headerParent or parent
+        local piece = cache.native[key] or owner:CreateTexture(nil, panelStyle and "BORDER" or "OVERLAY", nil, 3)
         piece:ClearAllPoints()
         local info = Art.Atlas(atlas)
         piece:SetHorizTile(info.tilesHorizontally or false)
@@ -83,6 +84,8 @@ function Art.MetalFrame(parent, bounds, cache, shown, panelStyle)
         cache.native[key] = piece
     end
     local p = cache.native
+    local leftOffset = panelStyle == "classic" and 0 or (headerParent and C.isForever and -12 or -13)
+    local rightOffset = panelStyle == "classic" and 0 or (C.isForever and 2 or 4)
     if panelStyle == "classic" then
         p.TopLeftCorner:SetPoint("TOPLEFT", bounds)
         p.TopRightCorner:SetPoint("TOPRIGHT", bounds)
@@ -90,24 +93,30 @@ function Art.MetalFrame(parent, bounds, cache, shown, panelStyle)
         p.BottomRightCorner:SetPoint("BOTTOMRIGHT", bounds)
     else
         -- Metal atlases include transparent gutters. Use the native offsets on both frames.
-        p.TopLeftCorner:SetPoint("TOPLEFT", bounds, "TOPLEFT", -13, 16)
-        p.TopRightCorner:SetPoint("TOPRIGHT", bounds, "TOPRIGHT", C.isForever and 2 or 4, 16)
-        p.BottomLeftCorner:SetPoint("BOTTOMLEFT", bounds, "BOTTOMLEFT", -13, C.isForever and -8 or -3)
-        p.BottomRightCorner:SetPoint("BOTTOMRIGHT", bounds, "BOTTOMRIGHT", C.isForever and 2 or 4, C.isForever and -8 or -3)
+        p.TopLeftCorner:SetPoint("TOPLEFT", bounds, "TOPLEFT", leftOffset, 16)
+        p.TopRightCorner:SetPoint("TOPRIGHT", bounds, "TOPRIGHT", rightOffset, 16)
+        p.BottomLeftCorner:SetPoint("BOTTOMLEFT", bounds, "BOTTOMLEFT", leftOffset, C.isForever and -8 or -3)
+        p.BottomRightCorner:SetPoint("BOTTOMRIGHT", bounds, "BOTTOMRIGHT", rightOffset, C.isForever and -8 or -3)
     end
     p.TopEdge:SetPoint("TOPLEFT", p.TopLeftCorner, "TOPRIGHT")
     p.TopEdge:SetPoint("TOPRIGHT", p.TopRightCorner, "TOPLEFT")
     p.BottomEdge:SetPoint("BOTTOMLEFT", p.BottomLeftCorner, "BOTTOMRIGHT")
     p.BottomEdge:SetPoint("BOTTOMRIGHT", p.BottomRightCorner, "BOTTOMLEFT")
-    p.LeftEdge:SetPoint("TOPLEFT", p.TopLeftCorner, "BOTTOMLEFT")
+    if headerParent then
+        -- The title corners sit behind the artwork. Extend the visible side rims to the top.
+        p.LeftEdge:SetPoint("TOPLEFT", bounds, "TOPLEFT", leftOffset, 0)
+        p.RightEdge:SetPoint("TOPRIGHT", bounds, "TOPRIGHT", rightOffset, 0)
+    else
+        p.LeftEdge:SetPoint("TOPLEFT", p.TopLeftCorner, "BOTTOMLEFT")
+        p.RightEdge:SetPoint("TOPRIGHT", p.TopRightCorner, "BOTTOMRIGHT")
+    end
     p.LeftEdge:SetPoint("BOTTOMLEFT", p.BottomLeftCorner, "TOPLEFT")
-    p.RightEdge:SetPoint("TOPRIGHT", p.TopRightCorner, "BOTTOMRIGHT")
     p.RightEdge:SetPoint("BOTTOMRIGHT", p.BottomRightCorner, "TOPRIGHT")
     return cache
 end
 
 -- Use the window's outline or native material around a docked panel.
-function Art.DockedPanel(panel, style, palette, compactMetal)
+function Art.DockedPanel(panel, style, palette, compactMetal, headerParent)
     local flat = style == "modern"
     if flat then
         if not panel.flatEdges then
@@ -125,12 +134,13 @@ function Art.DockedPanel(panel, style, palette, compactMetal)
     end
     Art.Show(panel.flatEdges, false)
     local artStyle = not compactMetal and (style == "classic" or ns.ClassicArt) and "classic" or "metal"
-    panel.metal = Art.MetalFrame(panel, panel, panel.metal, true, artStyle)
+    panel.metal = Art.MetalFrame(panel, panel, panel.metal, true, artStyle, headerParent)
     local dark = style == "dark"
+    local silver = C.isForever and style == "classic"
     local shade = dark and 0.48 or 1
     for _, pieces in ipairs({panel.metal.native, panel.metal.fallback}) do
         for _, piece in pairs(pieces) do
-            piece:SetDesaturated(dark)
+            piece:SetDesaturated(dark or silver)
             piece:SetVertexColor(shade, shade, shade, 1)
         end
     end
@@ -251,7 +261,7 @@ function Art.ModernDock(ex)
     if ex.cfg.style ~= "modern" then return end
     local actions = {}
     if ns.Friends then
-        for _, action in ipairs({ns.Friends.whisperButton, ns.Friends.groupButton, ns.Friends.button}) do
+        for _, action in ipairs({ns.Friends.whisperButton, ns.Friends.groupButton, ns.Friends.button, ns.Friends.armoryButton}) do
             if action:IsShown() then actions[#actions + 1] = action end
         end
     end

@@ -322,6 +322,20 @@ function P.Honor(unit, isSelf)
                 data.foreverRank = P.Count(v[7])
                 data.honorCurrent, data.honorNextLevel = P.Count(v[8]), P.Count(v[9])
                 data.rankProgress = P.RankProgress(data.honorCurrent, data.honorNextLevel)
+                if data.foreverRank and data.foreverRank <= 14 and data.honorCurrent then
+                    local totalForRank = C.Try(C_MajorFactions and C_MajorFactions.GetTotalReputationForRenownLevel,
+                        2800, data.foreverRank)
+                    totalForRank = P.Count(totalForRank)
+                    if totalForRank then data.totalRankPoints = totalForRank + data.honorCurrent end
+                end
+                -- Weekly rank caps are server-wide progression milestones, not the inspected player's honor total.
+                local progression = C.Try(C_MajorFactions and C_MajorFactions.GetMajorFactionProgressionInfo, 2800)
+                local weeklyRank = C.IsTable(progression) and P.Count(progression.currentWeekProgressiveMaxLevel)
+                if weeklyRank and weeklyRank > 0 and weeklyRank <= 14 then
+                    local weeklyCap = C.Try(C_MajorFactions.GetTotalReputationForRenownLevel, 2800, weeklyRank)
+                    data.weeklyRankCap = P.Count(weeklyCap)
+                    if data.weeklyRankCap and data.weeklyRankCap > 0 then data.weeklyMaxRank = weeklyRank end
+                end
             end
         end
     end

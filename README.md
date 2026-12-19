@@ -47,7 +47,7 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 - **Glyphs:** Major and minor glyphs (Mists).
 - **Auto-inspect:** Follow target changes while Examiner is open.
 - **Modules:** Enable/disable modules and tabs.
-- **Player actions:** Add friends, invite players to your group, or open a whisper.
+- **Player actions:** Add friends, invite players, open a whisper, or view WoW Armory profiles.
 - **Gear List:** A compact list of all items with item levels and an overall score.
 - **Gear comparison:** Stat differences between players or individual items.
 - **Settings:** Customize window size and position, item-level, tooltip, caching options, and more.
@@ -71,7 +71,7 @@ Features depend on the client and available inspect data.
 - **Gear List:** It is disabled by default. Enable it under **More > Modules**.
 - **Style / menu:** Choose these independently under **More > Settings**.
 - **Talent trees:** Switch views with the button in **Talents**. Set the default under **More > Settings > Talent view**. Mists Classic uses talent and glyph rows.
-- **Player actions:** Show or hide under **More > Settings > Show Player Actions**.
+- **Player actions and Armory:** Toggle independently under **More > Modules**.
 - **Titan Panel / Bazooka:** Enable Examiner in your bar.
 - **Minimap:** Enable under **More > Settings**, drag to move.
 - **Launcher (bar, minimap or addon list):** Left-click to inspect your target (or yourself), click again to close. Right-click for Settings.

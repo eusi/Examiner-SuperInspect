@@ -73,7 +73,10 @@ function ex:SetModuleIcon(icon, token, fallback, override)
     if pending then
         icon:SetColorTexture(0,0,0,1)
     else
-        icon:SetTexture(texture)
+        if icon:SetTexture(texture) == false and token == "PlayerActions" then
+            texture = "Interface\\Icons\\INV_Misc_GroupLooking"
+            icon:SetTexture(texture)
+        end
     end
     if ExaminerNS.GuildIcon then ExaminerNS.GuildIcon.Apply(icon,token) end
     icon.examinerArtwork, icon.examinerWasPending = texture, pending or nil
@@ -158,7 +161,7 @@ function ex:SetModuleEnabled(token, enabled)
     local module = self:GetModuleFromToken(token)
     if
         not module
-        or not module.page
+        or (not module.page and not module.OnToggle)
         or module.parentToken
         or token == "More"
         or token == "Config"
@@ -173,7 +176,9 @@ function ex:SetModuleEnabled(token, enabled)
     end
     self.cfg.disabledModules[token] = not enabled
     AzDropDown:HideMenu()
-    if not enabled then
+    if module.OnToggle then
+        module:OnToggle(enabled)
+    elseif not enabled then
         if module.OnInspectHidden then
             module:OnInspectHidden()
         end

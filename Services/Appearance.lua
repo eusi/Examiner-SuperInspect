@@ -328,7 +328,11 @@ local function PaintPage(page, palette)
         if #original.color == 0 then original.color = {0.06, 0.132, 0.21, 0.7} end
         if #original.border == 0 then original.border = {0.7, 0.7, 0.8, 0.2} end
     end
-    if palette then
+    local talents = ns.ex:GetModuleFromToken("Talents")
+    local transparentTalents = talents and page == talents.page and not original.backdrop
+    if transparentTalents and (C.isRetail or C.isForever or palette ~= A.palettes.modern) then
+        page:SetBackdrop(nil)
+    elseif palette then
         local forever = palette == A.palettes.forever or palette == A.palettes.dark
         page:SetBackdrop({bgFile = "Interface\\Buttons\\WHITE8X8",
             edgeFile = forever and "Interface\\Tooltips\\UI-Tooltip-Border" or "Interface\\Buttons\\WHITE8X8",
@@ -339,8 +343,6 @@ local function PaintPage(page, palette)
         color[4] = 0.7
         page:SetBackdropColor(unpack(color))
         page:SetBackdropBorderColor(unpack(palette.edge))
-        local talents = ns.ex:GetModuleFromToken("Talents")
-        if forever and talents and page == talents.page and not original.backdrop then page:SetBackdrop(nil) end
     else
         page:SetBackdrop(original.backdrop)
         page:SetBackdropColor(unpack(original.color))
