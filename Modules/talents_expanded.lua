@@ -529,7 +529,7 @@ function ns.CreateExpandedTalents(page, redraw, buttonX)
     local function ShowTip(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText(ns.talentViewLabels[view.mode] or ns.talentViewLabels.standard)
-        GameTooltip:AddLine(ns.L["Click to cycle views. Choose your default in Settings."], 1, 1, 1, true)
+        GameTooltip:AddLine(ns.F("Click to cycle views. Choose your default in %s > %s.", ns.L["More"], ns.L["Appearance"]), 1, 1, 1, true)
         GameTooltip:Show()
     end
     button:SetScript("OnEnter", ShowTip)

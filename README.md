@@ -50,8 +50,8 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 - **Player actions:** Add friends, invite players, open a whisper, or view WoW Armory profiles.
 - **Gear List:** A compact list of all items with item levels and an overall score.
 - **Gear comparison:** Stat differences between players or individual items.
-- **Settings:** Customize window size and position, item-level, tooltip, caching options, and more.
-- **Appearance:** Multiple themes, LibSharedMedia fonts, and text or icon menus.
+- **Settings:** Customize inspection, item-level, tooltip and caching options.
+- **Appearance:** Window size and position, multiple themes, LibSharedMedia fonts, and text or icon menus.
 - **11 translations:** enUS, deDE, frFR, esES, esMX, itIT, ptBR, koKR, ruRU, zhCN, zhTW.
 
 Features depend on the client and available inspect data.
@@ -69,24 +69,23 @@ Features depend on the client and available inspect data.
 - **Cache filters:** In **More > Cached Players**, right-click **More** and choose **Set Filter...**. Examples: `1-79`, `class:deathknight`, `class:hunter guild:awesome`.
 - **Model:** Left-drag to rotate, right-drag to move, scroll to zoom. Ctrl-left-click changes the background, Ctrl-right-click toggles it.
 - **Gear List:** It is disabled by default. Enable it under **More > Modules**.
-- **Style / menu:** Choose these independently under **More > Settings**.
-- **Talent trees:** Switch views with the button in **Talents**. Set the default under **More > Settings > Talent view**. Mists Classic uses talent and glyph rows.
+- **Style / menu:** Choose these independently under **More > Appearance**.
+- **Talent trees:** Switch views with the button in **Talents**. Set the default under **More > Appearance > Talent view**. Mists Classic uses talent and glyph rows.
 - **Player actions and Armory:** Toggle independently under **More > Modules**.
 - **Titan Panel / Bazooka:** Enable Examiner in your bar.
-- **Minimap:** Enable under **More > Settings**, drag to move.
+- **Minimap:** Enable under **More > Appearance**, drag to move.
 - **Launcher (bar, minimap or addon list):** Left-click to inspect your target (or yourself), click again to close. Right-click for Settings.
 
 ## Commands
 
-`/ex` or `/examiner` lists commands. Both prefixes work with the following:
+`/ex` or `/examiner` lists all available commands. Both prefixes work with the following:
 
 | Command | Action |
 | --- | --- |
-| `/ex inspect [unit]` or `/ins [unit]` | Inspect `target`, `player`, `focus`, `party3`, etc. Defaults to your target, or yourself without a target. |
+| `/ex inspect [unit]` or `/ins [unit]` | Inspect a player. Defaults to your target, or yourself without a target. |
+| `/ex reset` | Center the window when **Make Examiner Movable** is enabled under Appearance. |
 | `/ex si <itemLink>` | Print an item's gear stats. |
 | `/ex compare <itemLink1> <itemLink2>` | Print item stat differences. |
-| `/ex scale <value>` | Window scale: `0.75`–`1.50`, default `1.00`. |
-| `/ex reset` | Center the window when **Make Examiner Movable** is enabled in Settings. |
 | `/ex clearcache` | Delete all cached inspection data. |
 
 ## Support

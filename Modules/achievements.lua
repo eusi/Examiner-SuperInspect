@@ -36,6 +36,12 @@ mod.status = status
 status:SetPoint("TOPLEFT", 10, -34)
 status:SetPoint("TOPRIGHT", -10, -34)
 status:SetJustifyH("LEFT")
+local totalPoints = ns.Fonts.Create(page, nil, "ARTWORK", "GameFontNormalSmall")
+mod.totalPoints = totalPoints
+totalPoints:SetPoint("TOPRIGHT", -28, -34)
+totalPoints:SetJustifyH("RIGHT")
+totalPoints:SetTextColor(1, 0.82, 0)
+totalPoints:Hide()
 
 -- Accept a finite, nonnegative integer counter.
 local function Count(value)
@@ -91,7 +97,7 @@ local function Completion(item)
     end
     local text = L.Completed
     if item.year and item.month and item.day then
-        text = text .. " · " .. string.format("%04d-%02d-%02d", item.year, item.month, item.day)
+        text = text .. ns.textSeparator .. string.format("%04d-%02d-%02d", item.year, item.month, item.day)
     end
     return text
 end
@@ -136,6 +142,12 @@ end
 function mod:Draw()
     if ns.UITransitions.DeferPage(self, self.points ~= nil or #list > 0 or self.state == "ready",
         ex.isCacheEntry or self.state == "unavailable") then return end
+    totalPoints:SetText(self.points ~= nil and ("|T" .. mod.icon .. ":12:12:0:0|t " .. C.FormatNumber(self.points)) or "")
+    totalPoints:SetShown(self.points ~= nil)
+    status:ClearAllPoints()
+    status:SetPoint("TOPLEFT", 10, -34)
+    if self.points ~= nil then status:SetPoint("TOPRIGHT", totalPoints, "TOPLEFT", -8, 0)
+    else status:SetPoint("TOPRIGHT", -10, -34) end
     FauxScrollFrame_Update(self.scroll, #list, ROWS, HEIGHT)
     for index, row in ipairs(rows) do
         local item = list[(self.scroll.offset or 0) + index]
@@ -368,10 +380,7 @@ function mod:Step()
             self.state = "ready"
             self:Stop(true)
             self:HasData(self.points ~= nil or #list > 0)
-            status:SetText(
-                (self.points and (L.Points .. ": " .. C.FormatNumber(self.points) .. " · ") or "")
-                    .. ns.F("%d achievements", #list)
-            )
+            status:SetText(ns.F("%d achievements", #list))
             self:Draw()
             return
         elseif #self.chain > 0 then
@@ -400,7 +409,7 @@ frame:SetScript("OnEvent", function(_, _, guid)
         mod:Stop(true)
         mod.points = points
         mod.state = points ~= nil and "summary" or nil
-        status:SetText(points ~= nil and (L.Points .. ": " .. C.FormatNumber(points)) or "")
+        status:SetText(points ~= nil and L.Points or "")
         mod:HasData(points ~= nil)
         mod:Draw()
         -- The user may have selected the page while its background summary was pending.

@@ -15,8 +15,16 @@ if ns.blocked then
 end
 local F = { records = setmetatable({}, { __mode = "k" }) }
 ns.Fonts = F
-local locale = GetLocale()
+local locale = ns.locale
 local latin = locale ~= "ruRU" and locale ~= "koKR" and locale ~= "zhCN" and locale ~= "zhTW"
+-- Preview the selected script using its native face even on a different client locale.
+local previewFaces = {
+    ruRU = "Fonts\\FRIZQT___CYR.TTF",
+    koKR = "Fonts\\2002.TTF",
+    zhCN = "Fonts\\ARKai_T.ttf",
+    zhTW = "Fonts\\blei00d.TTF",
+}
+local previewFace = locale ~= GetLocale() and previewFaces[locale]
 F.choices = { { "default", ns.L["Default"] } }
 if latin then
     F.choices[#F.choices + 1] = { "friz", "Friz Quadrata", "Fonts\\FRIZQT__.TTF" }
@@ -174,6 +182,7 @@ function F.Resolve(original, text)
     if text and not F.IsOwned(text) then
         return original
     end
+    if previewFace then return previewFace end
     if text and text.examinerFontPreview then return text.examinerFontPreview end
     local selected = ns.ex and ns.ex.cfg and ns.ex.cfg.font
     if type(selected) == "string" and selected:sub(1, 4) == "lsm:" then

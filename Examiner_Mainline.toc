@@ -1,5 +1,5 @@
 ## Interface: 120107
-## Version: 2.3.0
+## Version: 2.4.0
 ## Title: Examiner Enhanced
 ## IconTexture: Interface\AddOns\Examiner\Textures\ExaminerLogo.tga
 ## Author: Aezay (Earthen Ring EU), sAks
@@ -15,7 +15,7 @@
 ## Notes-zhCN: 替代默认简易窗口的高级角色观察窗口。
 ## Notes-zhTW: 取代預設簡易視窗的進階角色觀察視窗。
 ## SavedVariables: Examiner_Config, Examiner_Cache
-## OptionalDeps: LibSharedMedia-3.0, SharedMedia
+## OptionalDeps: LibSharedMedia-3.0, SharedMedia, Examiner-Dev
 ## Category: User Interface
 ## X-Curse-Project-ID: 967419
 ## X-Wago-ID: bGoYOo60

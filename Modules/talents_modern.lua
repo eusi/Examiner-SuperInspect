@@ -576,7 +576,7 @@ function mod:Draw()
         or ""
     if C.isMists and data.specRole then
         local role = _G[data.specRole] or data.specRole
-        heading = heading ~= "" and (heading .. " · " .. role) or role
+        heading = heading ~= "" and (heading .. ns.textSeparator .. role) or role
     end
     if C.isMists and C.IsString(ex.info.class) and ex.info.class ~= "" then
         local spec = C.Text(data.specName)

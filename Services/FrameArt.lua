@@ -123,6 +123,7 @@ function Art.DockedPanel(panel, style, palette, compactMetal, headerParent)
             panel.flatEdges = {}
             for _, side in ipairs({"TOP", "BOTTOM", "LEFT", "RIGHT"}) do
                 panel.flatEdges[#panel.flatEdges + 1] = Strip(panel, panel, side, 1, 0, palette.frameEdge)
+                panel.flatEdges[#panel.flatEdges + 1] = Strip(panel, panel, side, 3, 1, palette.background)
             end
         end
         Art.Show(panel.flatEdges, true)

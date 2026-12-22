@@ -29,7 +29,7 @@ local moduleIcons = {
     Stats = "INV_Chest_Plate16", Equipment = "INV_Misc_Note_01", PvP = "Ability_DualWield",
     Talents = "INV_Misc_Book_11", Guild = "INV_Shirt_GuildTabard_01", Runes = "INV_Misc_Rune_06",
     Professions = "Trade_BlackSmithing", Achievements = "Achievement_General", More = "INV_Misc_Gear_01",
-    Config = "INV_Misc_Wrench_01", Cache = "INV_Misc_Book_09", Modules = "INV_Misc_EngGizmos_19",
+    Appearance = "Spell_Nature_FarSight", Config = "INV_Misc_Wrench_01", Cache = "INV_Misc_Book_09", Modules = "INV_Misc_EngGizmos_19",
 }
 
 --------------------------------------------------------------------------------------------------------
@@ -116,7 +116,7 @@ end
 -- Register a module with its title and page index.
 function ex:CreateModule(token, title)
     local mod =
-        setmetatable({ token = token, title = title, hasData = token == "More" or token == "Config"
+        setmetatable({ token = token, title = title, hasData = token == "More" or token == "Config" or token == "Appearance"
             or token == "Cache" or token == "Modules", index = #ex.modules + 1 }, ModuleCore)
     ex.modules[#ex.modules + 1] = mod
     return mod
@@ -145,6 +145,7 @@ function ModuleCore:IsEnabled()
     end
     local required = self.token == "More"
         or self.token == "Config"
+        or self.token == "Appearance"
         or self.token == "Cache"
         or self.token == "Modules"
         or self.token == "ItemSlots"
@@ -165,6 +166,7 @@ function ex:SetModuleEnabled(token, enabled)
         or module.parentToken
         or token == "More"
         or token == "Config"
+        or token == "Appearance"
         or token == "Cache"
         or token == "Modules"
     then

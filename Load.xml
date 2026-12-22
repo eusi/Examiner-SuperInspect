@@ -62,4 +62,5 @@
     <Script file="Services\Broker.lua"/>
     <Script file="Services\Minimap.lua"/>
     <Script file="Diagnostics.lua"/>
+    <Script file="Modules\appearance.lua"/>
 </Ui>

@@ -117,18 +117,21 @@ local TALENT_BACKGROUNDS = {
 ex.options = {
     {
         var = "makeMovable",
+        section = "appearance",
         default = true,
         label = ExaminerNS.L["Make Examiner Movable"],
         tip = ExaminerNS.L["Lets you drag the window to a different position."],
     },
     {
         var = "autoInspect",
+        section = "inspection",
         default = true,
         label = ExaminerNS.L["Auto Inspect on Target Change"],
         tip = ExaminerNS.L["Automatically inspects new targets while Examiner is open."],
     },
     {
         var = "clearInspectOnHide",
+        section = "inspection",
         default = true,
         label = ExaminerNS.L["Clear Inspect Data on Hide"],
         tip = ExaminerNS.L["Clears the current inspection when Examiner closes."],
@@ -136,30 +139,35 @@ ex.options = {
 
     {
         var = "combineAdditiveStats",
+        section = "gear",
         default = true,
         label = ExaminerNS.L["Combine Additive Stats"],
         tip = ExaminerNS.L["Combines gear bonuses without including base character stats."],
     },
     {
         var = "tooltipSmartAnchor",
+        section = "gear",
         default = false,
         label = ExaminerNS.L["Smart Tooltip Anchor"],
         tip = ExaminerNS.L["Shows item tooltips beside Examiner instead of beside each item."],
     },
     {
         var = "alwaysShowItemLevel",
+        section = "gear",
         default = true,
         label = ExaminerNS.L["Always Show Item Levels"],
         tip = ExaminerNS.L["Shows item levels without holding Alt."],
     },
     {
         var = "gamepadClose",
+        section = "inspection",
         default = true,
         label = ExaminerNS.L["Gamepad: Close with B/Circle"],
         tip = ExaminerNS.L["Closes Examiner with gamepad B/Circle. Disable if it conflicts with your controller setup."],
     },
     {
         var = "showMinimapButton",
+        section = "appearance",
         default = false,
         label = ExaminerNS.L["Show Minimap Button"],
         tip = ExaminerNS.L["Shows an Examiner button on the minimap. Drag it to reposition."],
@@ -192,7 +200,7 @@ UISpecialFrames[#UISpecialFrames + 1] = modName
 local appearanceNoticeKey = modName .. "_APPEARANCE_107"
 StaticPopupDialogs[appearanceNoticeKey] = {
     text = "Examiner 1.0.7\n\n" .. ExaminerNS.F("New styles and icon menus are available! The menu has been switched to bottom icons. You can change it at any time and find more options under %s > %s.",
-        ExaminerNS.L["More"], ExaminerNS.L["Settings"]),
+        ExaminerNS.L["More"], ExaminerNS.L["Appearance"]),
     button1 = OKAY,
     -- Remember acknowledgement only when the player presses OK.
     OnAccept = function(self, savedConfig)
@@ -206,7 +214,7 @@ StaticPopupDialogs[appearanceNoticeKey] = {
 local talentViewNoticeKey = modName .. "_TALENT_VIEW_230"
 StaticPopupDialogs[talentViewNoticeKey] = {
     text = "Examiner 2.3.0\n\n" .. ExaminerNS.F("\"Expanded\" is now the default talent view. You can switch back to \"Classic\" or another view at any time under %s > %s > Talent view.",
-        ExaminerNS.L["More"], ExaminerNS.L["Settings"]),
+        ExaminerNS.L["More"], ExaminerNS.L["Appearance"]),
     button1 = OKAY,
     OnAccept = function(self, savedConfig)
         savedConfig.talentViewNotice230Acknowledged = true
@@ -282,11 +290,12 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Clamp saved scale values to the supported range.
+ex.defaultScale = (Compat.isForever or Compat.isRetail) and 1.06 or 0.90
 local function WindowScale(value)
     if not Compat.IsNumber(value) or value ~= value or value <= 0 or value == math.huge then
-        return 1
+        return ex.defaultScale
     end
-    return math.max(0.75, math.min(1.50, math.floor(value * 100 + 0.5) / 100))
+    return math.max(ex.defaultScale * 0.75, math.min(ex.defaultScale * 1.50, value))
 end
 
 -- Apply and save a validated window scale.
@@ -328,6 +337,7 @@ function ex:VARIABLES_LOADED(event)
         cfg.disabledModules = {}
     end
     cfg.disabledModules.Config = nil
+    cfg.disabledModules.Appearance = nil
     cfg.disabledModules.Cache = nil
     cfg.disabledModules.Modules = nil
     cfg.disabledModules.Glyphs = nil
@@ -358,6 +368,10 @@ function ex:VARIABLES_LOADED(event)
     -- WINDOW STATE
 
     self:ShowBackground()
+    if not cfg.scale240Migrated then
+        cfg.scale = self.defaultScale
+        cfg.scale240Migrated = true
+    end
     cfg.scale = WindowScale(cfg.scale)
     self:SetScale(cfg.scale)
     self:SetMovable(cfg.makeMovable)
@@ -1399,6 +1413,7 @@ ex.slashCommands = {
     -- Center the movable Examiner window.
     reset = function(cmd)
         if cfg.makeMovable then
+            cfg.left, cfg.bottom = nil, nil
             ex:ClearAllPoints()
             ex:SetPoint("CENTER")
         else
@@ -1407,14 +1422,15 @@ ex.slashCommands = {
     end,
     -- SCALE
 
-    " |2scale <value>|r = " .. ExaminerNS.L["Set window scale (default: 1.00)."],
     -- Apply a scale value from the slash command.
     scale = function(cmd)
-        ex:SetWindowScale(tonumber(cmd))
+        local percent = cmd:match("^%s*(%d+%.?%d*)%%%s*$")
+        local value = tonumber(percent or cmd)
+        if value and (percent or value >= 10) then value = value / 100 * ex.defaultScale end
+        ex:SetWindowScale(value)
     end,
     -- CLEAR CACHE
 
-    " |2clearcache|r = " .. ExaminerNS.L["Clear all cached players."],
     -- Remove all saved inspection snapshots.
     clearcache = function(cmd)
         wipe(cache)

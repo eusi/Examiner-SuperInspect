@@ -15,7 +15,7 @@ if ns.blocked then
 end
 local ex, L = ns.ex, ns.L
 local mod = ex:CreateModule("More", L["More"])
-mod.help = L["Access settings, manage modules (tabs) and browse cached players."]
+mod.help = L["Customize appearance, adjust settings, manage modules (tabs) and browse cached players."]
 mod:CreatePage(false, L["More"])
 mod:HasButton(true)
 local controls = ex:CreateModule("Modules", L["Modules"])
@@ -58,9 +58,10 @@ local catalog = {
 }
 controls.catalog = catalog
 local navigation = {
+    { "Appearance", "Appearance", "Spell_Nature_FarSight" },
     { "Config", "Settings", "INV_Misc_Wrench_01" },
-    { "Cache", "Cached Players", "INV_Misc_Book_09" },
     { "Modules", "Modules", "INV_Misc_EngGizmos_19" },
+    { "Cache", "Cached Players", "INV_Misc_Book_09" },
 }
 local rows, entries = {}, {}
 mod.listButtons = {}
@@ -136,6 +137,7 @@ function mod:BuildModuleList()
     for _, module in ipairs(ex.modules) do
         local found = module.token == "More"
             or module.token == "Config"
+            or module.token == "Appearance"
             or module.token == "Cache"
             or module.token == "Modules"
             or module.parentToken

@@ -552,14 +552,15 @@ function A.Apply()
     end
     ex.close.styleCross:SetShown(ex.cfg.style == "modern")
     ex.title:SetTextColor(unpack(palette and palette.label or {1, 0.82, 0, 1}))
-    local config = ex:GetModuleFromToken("Config")
-    if config then
-        for _, key in ipairs({"dropDown", "sourceDropDown", "fontDropDown", "styleDropDown", "menuDropDown", "talentViewDropDown"}) do
-            local dropdown = config[key]
-            if dropdown then
-                local fill = {0, 0, 0, 1}
-                dropdown.background:SetColorTexture(unpack(fill))
-                dropdown.menuFillColor = fill
+    for _, token in ipairs({"Config", "Appearance"}) do
+        local module = ex:GetModuleFromToken(token)
+        if module then
+            for _, key in ipairs({"dropDown", "sourceDropDown", "fontDropDown", "styleDropDown", "menuDropDown", "talentViewDropDown"}) do
+                local dropdown = module[key]
+                if dropdown then
+                    dropdown.background:SetColorTexture(0, 0, 0, 0.5)
+                    dropdown.menuFillColor = {0, 0, 0, 1}
+                end
             end
         end
     end
@@ -578,7 +579,7 @@ function A.UpdateSelection()
         local module = button.id and ex.modules[button.id]
         if module then
             button.moduleActive = current == module or (module.token == "More"
-                and current and (current.token == "Config" or current.token == "Cache" or current.token == "Modules"))
+                and current and (current.token == "Appearance" or current.token == "Config" or current.token == "Cache" or current.token == "Modules"))
             A.PaintButton(button, button.moduleActive, button.navigationIconMode)
             if button.navigationIcon then
                 local available = module.token == "More" or module.hasData or module.inspectPending

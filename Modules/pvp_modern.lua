@@ -332,7 +332,7 @@ function mod:LayoutForeverRows(data, rank, faction, sex)
         y = y - rows[12]:GetHeight()
     end
     if points then
-        local current = rank and string.format(L["Current rank %d"], rank) .. " · " or ""
+        local current = rank and string.format(L["Current rank %d"], rank) .. ns.textSeparator or ""
         local pointsText = C.FormatNumber(points)
         if threshold and threshold > 0 then pointsText = pointsText .. " / " .. C.FormatNumber(threshold) end
         ForeverRow(rows[10], y, current .. ns.ProgressBars.colorCode .. pointsText .. "|r")
@@ -354,7 +354,7 @@ function mod:LayoutForeverRows(data, rank, faction, sex)
             nextRank:ClearAllPoints()
             nextRank:SetPoint("TOPLEFT", 0, -height)
             nextRank:SetPoint("TOPRIGHT", 0, -height)
-            nextRank:SetText("|cffa7a7ab" .. L["Next rank:"] .. "|r " .. (rank + 1) .. (name and " · " .. name or ""))
+            nextRank:SetText("|cffa7a7ab" .. L["Next rank:"] .. "|r " .. (rank + 1) .. (name and ns.textSeparator .. name or ""))
             nextRank:Show()
             goal:Show()
             height = height + nextRank:GetStringHeight()

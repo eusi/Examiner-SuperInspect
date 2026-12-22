@@ -4,6 +4,14 @@ Changes to sAks/eusi's Examiner (SuperInspect) fork, newest first.
 
 Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
 
+## [2.4.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.4.0) - 2026-12-22
+
+- **NEW:** Total achievement points in the Achievements module.
+- **NEW:** Separate Appearance settings page and reorganized Settings.
+- **TWEAK:** Minor visual tweaks.
+- **FIX:** Flat talent side panel borders.
+- **FIX:** Localization issues in Russian, Korean and Chinese.
+
 ## [2.3.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.3.0) - 2026-12-19
 
 - **NEW:** WoW Armory links for inspected characters.

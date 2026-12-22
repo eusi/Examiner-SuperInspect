@@ -291,7 +291,7 @@ function F.Update()
     local x = ex.cfg.style == "modern" and 65 or 71
     local y = bounds == ex and -12 or 0
     -- Dock to each style's visible upper frame edge, using compact native art.
-    if ns.Appearance.TexturedStyle() and C.isForever then y = y + 4
+    if ns.Appearance.TexturedStyle() and C.isForever then y = y + 2
     elseif ex.cfg.style == "classic" then y = y - 1 end
     if bounds ~= ex then x = x - 12 end
     button.playerName = visible and name or nil
