@@ -332,4 +332,10 @@ ns.locales.zhTW={
     ["Show Minimap Button"]="顯示小地圖按鈕",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="在小地圖旁顯示 Examiner 按鈕。拖曳可調整位置。",
     ["Drag to move."]="拖曳可移動。",
+    ["No inspect data right now. Will retry after combat."]="暫時沒有查看資料。\n戰鬥結束後會重試。",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="沒有資料！目標太遠或不在視野內？\n靠近後再觀察一次！",
+    ["Show cached data"]="顯示快取資料",
+    ["Cached data — %s"]="快取資料 — %s",
+    ["Cache Party Members"]="快取隊伍成員",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="脫離戰鬥後觀察附近的隊伍成員，並快取其裝備與基本資訊。手動觀察優先。需要啟用核心快取。",
 };

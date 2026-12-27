@@ -331,4 +331,10 @@ ns.locales.enUS={
     ["Show Minimap Button"]="Show Minimap Button",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="Shows an Examiner button on the minimap. Drag it to reposition.",
     ["Drag to move."]="Drag to move.",
+    ["No inspect data right now. Will retry after combat."]="No inspect data right now.\nWill retry after combat.",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="No data! Too far or out of sight?\nMove closer and inspect again!",
+    ["Show cached data"]="Show cached data",
+    ["Cached data — %s"]="Cached data — %s",
+    ["Cache Party Members"]="Cache Party Members",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching.",
 };

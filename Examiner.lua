@@ -172,6 +172,13 @@ ex.options = {
         label = ExaminerNS.L["Show Minimap Button"],
         tip = ExaminerNS.L["Shows an Examiner button on the minimap. Drag it to reposition."],
     },
+    {
+        var = "partyScan",
+        section = "caching",
+        default = true,
+        label = ExaminerNS.L["Cache Party Members"],
+        tip = ExaminerNS.L["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."],
+    },
 }
 ExaminerNS.talentViewModes = { "standard", "expanded", "compact" }
 ExaminerNS.talentViewLabels = {
@@ -1078,6 +1085,11 @@ function ex:ShowModulePage(index)
     if index and (not requested or not requested:IsEnabled()) then
         return
     end
+    if requested and cfg.activePage == index and ExaminerNS.InspectionNotice
+        and (ExaminerNS.InspectionNotice.Reason(requested) or ExaminerNS.InspectionNotice.IsLoading(requested)) then
+        ExaminerNS.InspectionNotice.Update()
+        return
+    end
     if requested and requested.OnPageOpen then
         requested:OnPageOpen()
     end
@@ -1134,6 +1146,7 @@ function ex:ShowModulePage(index)
         self:SendModuleEvent("OnPageChanged", shownMod, true)
     end
     ExaminerNS.Appearance.UpdateSelection()
+    if ExaminerNS.InspectionNotice then ExaminerNS.InspectionNotice.Update() end
 end
 
 -- Choose the character background and its texture coordinates.
@@ -1222,7 +1235,7 @@ function ex.ItemButton_OnClick(self, button)
             if IsModifiedClick("DRESSUP") then
                 DressUpItemLink(itemLink)
             elseif (IsModifiedClick("CHATLINK")) and editBox and (editBox:IsVisible()) then
-                editBox:Insert(itemLink)
+                Compat.InsertChatText(editBox, itemLink)
             end
         end
     end

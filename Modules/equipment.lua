@@ -197,7 +197,7 @@ local function CreateRow(index)
             DressUpItemLink(self.link)
         elseif IsModifiedClick("CHATLINK") then
             local edit = ChatEdit_GetActiveWindow()
-            if edit and edit:IsVisible() then edit:Insert(self.link) end
+            if edit and edit:IsVisible() then C.InsertChatText(edit, self.link) end
         end
     end)
     mod.equipmentRows[index] = row

@@ -69,6 +69,7 @@ local function ConfigCheckBox_OnClick(self, button)
     -- POST CHANGE TO MODULES
 
     ex:SendModuleEvent("OnConfigChanged", var, cfg[var])
+    if var == "partyScan" and ExaminerNS.PartyScanner then ExaminerNS.PartyScanner:Rebuild() end
 end
 
 -- Explain the selected setting in a wrapped tooltip.
@@ -106,6 +107,7 @@ end
 -- Toggle the selected module cache preference.
 local function MenuSelect(parent, entry)
     cfg.caching[entry.value] = not cfg.caching[entry.value]
+    if ExaminerNS.PartyScanner then ExaminerNS.PartyScanner:Rebuild() end
 end
 
 -- Offer the calculated source and the available Blizzard source.
@@ -405,6 +407,7 @@ function mod:LayoutSettings()
         Place(self.sourceDropDown, 32)
         Section(3)
         Place(self.dropDown, 30)
+        Checkboxes("caching")
     end)
 end
 

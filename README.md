@@ -37,9 +37,10 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 - **Gear overview:** Equipped items, item levels, GearScore, and combined gear stats.
 - **3D model:** Rotate, move, and zoom - even NPCs and players from the opposite faction.
 - **Inspect keybindings:** Inspect mouseover, your target, and yourself.
+- **Combat-aware inspections:** Inspect players during combat when available. See a clear notice when data is missing, preview cached data, and get automatic retries after combat.
 - **Talents:** Interactive trees and spell tooltips. Retail/Forever build exports and Wowhead links.
 - **PvP:** Honor, kills, ranks, rank progress, and rated records on Retail, TBC and Mists.
-- **Player cache:** Save inspections for later. Search, filter, and sort saved players.
+- **Player cache:** Save inspections for later, with optional background caching for party members. Search, filter, and sort saved players.
 - **Guilds:** Guild details and crests where available.
 - **Achievements:** Completion dates, points, and rewards (Retail/Mists).
 - **Professions:** Shows profession skill levels (Forever).
@@ -94,7 +95,6 @@ Report bugs or suggest features in [GitHub Issues](https://github.com/eusi/Exami
 
 ## Ideas for future improvements
 
-- **New infight awareness:** Identify which inspection features become unavailable in combat and show an indicator explaining the restrictions.
 - **Cleaner addon structure:** One shared TOC for all supported clients instead of multiple ones.
 - **Forever Dual Spec:** Show both talent specs once Blizzard provides the required API, finally.
 - **Mouseover pre-inspection:** Fetch data on mouseover for faster inspections. The trade-off is more background work and cache space...

@@ -288,7 +288,7 @@ local function TalentButton_OnClick(self, button)
         local link = node and node.link
             or (not cached and C.Try(GetTalentLink, tab, self.id, isInspect, false, activeSpec))
         if C.IsString(link) then
-            editBox:Insert(link)
+            C.InsertChatText(editBox, link)
         end
     end
 end

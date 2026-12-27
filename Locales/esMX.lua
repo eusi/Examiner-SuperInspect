@@ -331,4 +331,10 @@ ns.locales.esMX={
     ["Show Minimap Button"]="Mostrar botón del minimapa",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="Muestra un botón de Examiner en el minimapa. Arrástralo para moverlo.",
     ["Drag to move."]="Arrastra para mover.",
+    ["No inspect data right now. Will retry after combat."]="Sin datos por ahora.\nSe reintentará al terminar el combate.",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="¡Sin datos! ¿Lejos o fuera de vista?\n¡Acércate y vuelve a inspeccionar!",
+    ["Show cached data"]="Mostrar datos guardados",
+    ["Cached data — %s"]="Datos guardados — %s",
+    ["Cache Party Members"]="Guardar miembros del grupo en caché",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="Inspecciona a los miembros cercanos del grupo fuera de combate y guarda su equipo y datos básicos en caché. Las inspecciones manuales tienen prioridad. Requiere la caché principal.",
 };

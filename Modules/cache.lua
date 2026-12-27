@@ -288,7 +288,7 @@ local function CacheEntry_OnClick(self, button)
         local editBox = ChatEdit_GetActiveWindow()
         if editBox and (IsModifiedClick("CHATLINK")) and (editBox:IsVisible()) then
             local entry = cache[self.entryName]
-            editBox:Insert(
+            ExaminerNS.Compat.InsertChatText(editBox,
                 format(
                     "%s, %d %s%s",
                     self.entryName,

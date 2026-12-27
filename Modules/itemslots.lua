@@ -349,7 +349,7 @@ local function OnClick(self, button)
                 DressUpItemLink(self.link)
             elseif (IsModifiedClick("CHATLINK")) and editBox and (editBox:IsVisible()) then
                 local _, itemLink = GetItemInfo(self.link)
-                editBox:Insert(itemLink)
+                ExaminerNS.Compat.InsertChatText(editBox, itemLink)
             else
                 OnDrag(self)
             end

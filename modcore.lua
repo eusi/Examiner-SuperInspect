@@ -270,6 +270,14 @@ end
 local function Buttons_OnClick(self, button, down)
     local id = self.id
     local module = ex.modules[id]
+    if module and module:IsEnabled() and not module.hasData and ExaminerNS.InspectionNotice
+        and (ExaminerNS.InspectionNotice.Reason(module) or ExaminerNS.InspectionNotice.IsLoading(module)) then
+        if button == "LeftButton" and not IsModifierKeyDown() then
+            ex:ShowModulePage(id)
+            AzDropDown:HideMenu()
+        end
+        return
+    end
     if module and module:IsEnabled() and module.hasData then
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON) -- "igMainMenuOptionCheckBoxOn"
         -- CALL MODULE ONBUTTONCLICK

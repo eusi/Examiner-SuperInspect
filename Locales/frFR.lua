@@ -332,4 +332,10 @@ ns.locales.frFR={
     ["Show Minimap Button"]="Afficher le bouton minicarte",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="Affiche un bouton Examiner sur la minicarte. Faites-le glisser pour le déplacer.",
     ["Drag to move."]="Faites glisser pour déplacer.",
+    ["No inspect data right now. Will retry after combat."]="Pas de données pour le moment.\nNouvel essai après le combat.",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="Pas de données ! Trop loin ou hors de vue ?\nApprochez et inspectez à nouveau !",
+    ["Show cached data"]="Afficher les données en cache",
+    ["Cached data — %s"]="Données en cache — %s",
+    ["Cache Party Members"]="Mettre les membres du groupe en cache",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="Inspecte les membres proches du groupe hors combat et met leur équipement et leurs informations de base en cache. Les inspections manuelles sont prioritaires. Nécessite le cache principal.",
 };

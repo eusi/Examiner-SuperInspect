@@ -4,6 +4,13 @@ Changes to sAks/eusi's Examiner (SuperInspect) fork, newest first.
 
 Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
 
+## [2.5.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.5.0) - 2026-12-27
+
+- **NEW:** Inspection availability notices, cached previews and automatic retries after combat.
+- **NEW:** Automatic background caching for party members.
+- **TWEAK:** Improved live inspections during combat.
+- **FIX:** Chat errors when sharing item links from Examiner.
+
 ## [2.4.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.4.0) - 2026-12-22
 
 - **NEW:** Total achievement points in the Achievements module.

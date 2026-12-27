@@ -58,6 +58,8 @@
     <Script file="Modules\equipment.lua"/>
     <Script file="Services\Friends.lua"/>
     <Script file="Services\Inspector.lua"/>
+    <Script file="Services\InspectionNotice.lua"/>
+    <Script file="Services\PartyScanner.lua"/>
     <Script file="InspectEntry.lua"/>
     <Script file="Services\Broker.lua"/>
     <Script file="Services\Minimap.lua"/>

@@ -165,6 +165,23 @@ function Cache.Store(ex, manual)
 end
 
 
+-- Save isolated party results without capturing the currently displayed modules.
+function Cache.StoreParty(info, gear)
+    local owner = ns.ex
+    info.Items, info.Sets, info.Runes = gear.links, gear.sets, gear.runes
+    info.iLvlAverage = gear.average
+    local snapshot = {info=info, gear=gear, cfg=owner.cfg, cache=owner.cache}
+    function snapshot:GetEntryName()
+        return info.realm and info.name .. "-" .. info.realm or info.name
+    end
+    function snapshot:GetModuleFromToken(token) return owner:GetModuleFromToken(token) end
+    function snapshot:SendModuleEvent(_, entry)
+        local browser = owner:GetModuleFromToken("Cache")
+        if browser and browser.OnCache then browser:OnCache(entry) end
+    end
+    return Cache.Store(snapshot)
+end
+
 --------------------------------------------------------------------------------------------------------
 --                                            Load Player                                             --
 --------------------------------------------------------------------------------------------------------

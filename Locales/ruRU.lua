@@ -332,4 +332,10 @@ ns.locales.ruRU={
     ["Show Minimap Button"]="Кнопка у мини-карты",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="Показывает кнопку Examiner у мини-карты. Перетащите её, чтобы переместить.",
     ["Drag to move."]="Перетащите для перемещения.",
+    ["No inspect data right now. Will retry after combat."]="Пока нет данных.\nПовторная попытка после боя.",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="Нет данных! Цель далеко или вне поля зрения?\nПодойдите ближе и осмотрите снова!",
+    ["Show cached data"]="Показать сохранённые данные",
+    ["Cached data — %s"]="Сохранённые данные — %s",
+    ["Cache Party Members"]="Кэшировать участников группы",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="Вне боя осматривает ближайших участников группы и сохраняет их экипировку и основные сведения в кэше. Ручной осмотр имеет приоритет. Требуется кэширование основных данных.",
 };

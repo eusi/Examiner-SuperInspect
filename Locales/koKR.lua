@@ -332,4 +332,10 @@ ns.locales.koKR={
     ["Show Minimap Button"]="미니맵 버튼 표시",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="미니맵에 Examiner 버튼을 표시합니다. 드래그하여 위치를 옮길 수 있습니다.",
     ["Drag to move."]="드래그하여 이동합니다.",
+    ["No inspect data right now. Will retry after combat."]="지금은 데이터가 없어요.\n전투가 끝나면 다시 시도합니다.",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="정보 없음! 너무 멀거나 안 보이나요?\n가까이 가서 다시 살펴보세요!",
+    ["Show cached data"]="저장된 데이터 표시",
+    ["Cached data — %s"]="저장된 데이터 — %s",
+    ["Cache Party Members"]="파티원 캐시 저장",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="전투 중이 아닐 때 가까운 파티원을 살펴보고 장비와 기본 정보를 캐시에 저장합니다. 직접 살펴보기가 우선합니다. 기본 정보 캐시가 필요합니다.",
 };

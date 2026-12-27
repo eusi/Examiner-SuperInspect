@@ -122,6 +122,7 @@ end
 
 -- Create an inspection session and request the available player data.
 function I:Start(unit, open)
+    if ns.PartyScanner then ns.PartyScanner:Pause(true) end
     unit = C.IsString(unit) and unit or "target"
     if not C.IsTrue(UnitExists(unit)) then
         unit = "player"
@@ -273,6 +274,9 @@ function I:Refresh(session)
         return
     end
     local links, unknown = {}, {}
+    if session.cachePreview and ns.InspectionNotice then
+        ns.InspectionNotice.RestoreLive(session)
+    end
     if session.cached then
         links = ex.info.Items
     else
@@ -361,6 +365,11 @@ function I:Refresh(session)
         and (not result.gems or result.gems.state ~= "loading")
         and (not talent or talent.state ~= "loading")
         and (not ex.pvpData or ex.pvpData.state ~= "loading")
+    if not session.done and not session.cached and not ex.isSelf and C.IsTrue(C.Try(InCombatLockdown)) then
+        session.refreshAfterCombat = true
+    elseif session.done then
+        session.refreshAfterCombat = nil
+    end
     if session.done then
         timer:Hide()
         ex:SetBackgroundVertex(session.cached and 1 or 1, 1, session.cached and 0.4 or 1)
@@ -387,6 +396,7 @@ function I:Ready(guid)
         return
     end
     session.serverReady = true
+    session.combatDeferred, session.inspectUnavailable = nil, nil
     session.gearDirty = true
     ns.Record("inspect-ready", guid)
     self:Refresh(session)
@@ -447,6 +457,25 @@ function I:Tick()
         return
     end
     local now = GetTime()
+    local remotePending = not ex.isSelf and not session.cached and not session.serverReady
+    local inCombat = remotePending and C.IsTrue(C.Try(InCombatLockdown))
+    local canInspect = remotePending and self:CanInspect(session.unit)
+    local waitingForReply = remotePending and session.requests > 0
+        and now - (session.sentAt or self.lastRequest) < RETRY_AFTER
+    if session.combatDeferred and (not inCombat or (canInspect and session.requests < MAX_REQUESTS)) then
+        session.combatDeferred = nil
+        session.started = now
+        session.requests = 0
+        session.immediateRequest = true
+        waitingForReply = false
+    end
+    session.inspectUnavailable = remotePending and not waitingForReply
+        and (not canInspect or session.requests >= MAX_REQUESTS) or nil
+    if inCombat and session.inspectUnavailable then
+        session.combatDeferred = canInspect and "unanswered" or "denied"
+        return
+    end
+    session.combatDeferred = nil
     if now - session.started >= TIMEOUT then
         session.done = true
         timer:Hide()
@@ -486,15 +515,13 @@ function I:Tick()
     elseif
         session.requests < MAX_REQUESTS
         and (session.immediateRequest or now - self.lastRequest >= RETRY_AFTER)
-        and self:CanInspect(session.unit)
+        and canInspect
     then
-        if InCombatLockdown and InCombatLockdown() then
-            return
-        end
         session.requests = session.requests + 1
         session.immediateRequest = nil
         session.observedRequest = nil
         self.lastRequest = now
+        session.sentAt = now
         self.notificationGUID = session.guid
         self.ownsRequest = true
         ns.Record("inspect-request", session.guid)
@@ -502,6 +529,21 @@ function I:Tick()
         C.Try(NotifyInspect, session.unit)
         self.sending = false
     end
+end
+
+-- Give partially loaded modules one refresh after combat for the same inspect target.
+function I:RefreshAfterCombat()
+    local session = self.active
+    if not session or not session.refreshAfterCombat then return end
+    session.refreshAfterCombat = nil
+    if not ex:IsShown() or not session.serverReady or self.notificationGUID ~= session.guid
+        or not self:Valid(session) then return end
+    if ex.pvpData and ex.pvpData.state ~= "ready" and not session.honorReady then
+        ex.requestedHonorData = nil
+    end
+    session.started = GetTime()
+    session.done = false
+    self:Refresh(session)
 end
 
 -- Inspect only the last target after a brief pause in automatic target changes.
@@ -580,6 +622,7 @@ function I:InventoryChanged(unit)
     session.started = GetTime()
     session.done = false
     session.gearDirty = true
+    session.inspectUnavailable, session.combatDeferred, session.refreshAfterCombat = nil, nil, nil
     session.immediateRequest = nil
     session.observedRequest = nil
     if ex.isSelf then
@@ -614,6 +657,8 @@ end)
 timer:SetScript("OnEvent", function(_, event, ...)
     if event == "INSPECT_READY" then
         I:Ready(...)
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        I:RefreshAfterCombat()
     elseif event == "PLAYER_SPECIALIZATION_CHANGED" then
         I:SpecializationChanged(...)
     elseif event == "ACTIVE_TALENT_GROUP_CHANGED" then
@@ -644,6 +689,7 @@ timer:SetScript("OnEvent", function(_, event, ...)
 end)
 for _, event in ipairs({
     "INSPECT_READY",
+    "PLAYER_REGEN_ENABLED",
     "ITEM_DATA_LOAD_RESULT",
     "GET_ITEM_INFO_RECEIVED",
     "PLAYER_EQUIPMENT_CHANGED",

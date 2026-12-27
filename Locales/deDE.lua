@@ -332,4 +332,10 @@ ns.locales.deDE={
     ["Show Minimap Button"]="Minimap-Button anzeigen",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="Zeigt einen Examiner-Button an der Minimap. Zum Verschieben ziehen.",
     ["Drag to move."]="Zum Verschieben ziehen.",
+    ["No inspect data right now. Will retry after combat."]="Gerade keine Daten.\nNeuer Versuch nach dem Kampf.",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="Keine Daten! Zu weit weg oder außer Sicht?\nGeh näher ran und inspiziere erneut!",
+    ["Show cached data"]="Gespeicherte Daten anzeigen",
+    ["Cached data — %s"]="Gespeicherte Daten — %s",
+    ["Cache Party Members"]="Gruppenmitglieder zwischenspeichern",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="Inspiziert nahe Gruppenmitglieder außerhalb des Kampfes und speichert Ausrüstung und Basisdaten im Cache. Manuelle Inspektionen haben Vorrang. Benötigt den Examiner-Spielerspeicher.",
 };

@@ -332,4 +332,10 @@ ns.locales.zhCN={
     ["Show Minimap Button"]="显示小地图按钮",
     ["Shows an Examiner button on the minimap. Drag it to reposition."]="在小地图旁显示 Examiner 按钮。拖动可调整位置。",
     ["Drag to move."]="拖动可移动。",
+    ["No inspect data right now. Will retry after combat."]="暂时没有查看数据。\n战斗结束后会重试。",
+    ["No data! Too far or out of sight? Move closer and inspect again!"]="没有数据！目标太远或不在视野内？\n靠近后再查看一次！",
+    ["Show cached data"]="显示缓存数据",
+    ["Cached data — %s"]="缓存数据 — %s",
+    ["Cache Party Members"]="缓存小队成员",
+    ["Scans nearby party members outside combat and caches their gear and basic details. Manual inspections take priority. Requires Core Caching."]="脱离战斗后查看附近的小队成员，并缓存其装备与基本信息。手动查看优先。需要启用核心缓存。",
 };

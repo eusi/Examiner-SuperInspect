@@ -664,7 +664,7 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Calculate equipped gear totals and pending item loads.
-function G.Calculate(links, unit, knownEmpty, expectedSets, setLinkMaxCache)
+function G.Calculate(links, unit, knownEmpty, expectedSets, setLinkMaxCache, class)
     local result = {
         links = {},
         stats = {},
@@ -687,7 +687,7 @@ function G.Calculate(links, unit, knownEmpty, expectedSets, setLinkMaxCache)
         denominator = 0,
         time = time(),
     }
-    result.class = ns.ex and ns.ex.info.class
+    result.class = class or (ns.ex and ns.ex.info.class)
     result.expectedSets = expectedSets
     local itemInfo = {}
     for _, slotName in ipairs(LibGearExam.Slots) do

@@ -147,6 +147,20 @@ function C.Try(fn, ...)
     return TryResult(pcall(fn, ...))
 end
 
+-- Keep addon-provided text out of the native chat edit box during messaging lockdown.
+function C.InsertChatText(editBox, text)
+    if not editBox or not C.IsString(text) or text == "" then return false end
+    local chat = C_ChatInfo
+    local hasLockdown = chat and type(chat.InChatMessagingLockdown) == "function"
+    if (hasLockdown and C.Safe(C.Try(chat.InChatMessagingLockdown)) ~= false)
+        or (C.isForever and not hasLockdown) then
+        if DEFAULT_CHAT_FRAME then DEFAULT_CHAT_FRAME:AddMessage(text) end
+        return false
+    end
+    editBox:Insert(text)
+    return true
+end
+
 -- Defer protected distance probes in combat; the player needs no range test.
 function C.InInteractRange(unit, index)
     if not C.IsString(unit) or unit == "" then
