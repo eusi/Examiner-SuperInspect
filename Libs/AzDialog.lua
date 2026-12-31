@@ -105,9 +105,16 @@ function AzDialog:Show(header,text,okayFunc,cancelFunc)
 	-- Set Type
 	dlg.header:SetText(header or ExaminerNS.L["Enter text here..."]);
 	if (text) then
-		dlg:SetHeight(88);
 		dlg.header:ClearAllPoints();
 		dlg.header:SetPoint("TOPLEFT",10,-10);
+		dlg.header:SetPoint("TOPRIGHT",-10,-10);
+		dlg.header:SetJustifyH("LEFT");
+		dlg.header:SetWordWrap(true);
+		local extra = math.max(0, math.ceil(dlg.header:GetStringHeight()) - 14);
+		dlg:SetHeight(88 + extra);
+		dlg.edit:ClearAllPoints();
+		dlg.edit:SetPoint("TOPLEFT",12,-28 - extra);
+		dlg.edit:SetPoint("TOPRIGHT",-12,-28 - extra);
 		dlg.edit:Show();
 		dlg.edit:SetText(text);
 		dlg.edit:SetFocus();
@@ -118,6 +125,7 @@ function AzDialog:Show(header,text,okayFunc,cancelFunc)
 		dlg:SetHeight(66);
 		dlg.header:ClearAllPoints();
 		dlg.header:SetPoint("TOP",0,-10);
+		dlg.header:SetJustifyH("CENTER");
 		dlg.edit:Hide();
 		dlg.cancel:ClearAllPoints();
 		dlg.cancel:SetPoint("BOTTOM",42,10);

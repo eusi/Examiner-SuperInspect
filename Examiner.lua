@@ -218,6 +218,19 @@ StaticPopupDialogs[appearanceNoticeKey] = {
     hideOnEscape = false,
 }
 
+local gearListNoticeKey = modName .. "_GEAR_LIST_260"
+StaticPopupDialogs[gearListNoticeKey] = {
+    text = "Examiner 2.6.0\n\n" .. ExaminerNS.F("Gear List is now enabled by default. You can turn it off under %s > %s.",
+        ExaminerNS.L["More"], ExaminerNS.L["Modules"]),
+    button1 = OKAY,
+    OnAccept = function(self, savedConfig)
+        savedConfig.gearList260NoticePending = nil
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = false,
+}
+
 local talentViewNoticeKey = modName .. "_TALENT_VIEW_230"
 StaticPopupDialogs[talentViewNoticeKey] = {
     text = "Examiner 2.3.0\n\n" .. ExaminerNS.F("\"Expanded\" is now the default talent view. You can switch back to \"Classic\" or another view at any time under %s > %s > Talent view.",
@@ -257,6 +270,9 @@ local function Examiner_OnShow(self)
         end
         if not cfg.appearanceNotice107Acknowledged and not StaticPopup_Visible(appearanceNoticeKey) then
             StaticPopup_Show(appearanceNoticeKey, nil, nil, cfg)
+        end
+        if cfg.gearList260NoticePending and not StaticPopup_Visible(gearListNoticeKey) then
+            StaticPopup_Show(gearListNoticeKey, nil, nil, cfg)
         end
     end
     self:RegisterEvent("PLAYER_TARGET_CHANGED")
@@ -323,6 +339,7 @@ function ex:VARIABLES_LOADED(event)
         _G[ExaminerNS.configKey] = {}
     end
     cfg = _G[ExaminerNS.configKey]
+    local hadSavedConfig = next(cfg) ~= nil
     if type(cfg.caching) ~= "table" then
         -- Apply defaults only before cache preferences have been saved.
         cfg.caching = { Core = true, Talents = false, PvP = false, Guild = false, Glyphs = false, Professions = false }
@@ -342,6 +359,11 @@ function ex:VARIABLES_LOADED(event)
     ExaminerNS.Fonts.NormalizeSelection(cfg)
     if type(cfg.disabledModules) ~= "table" then
         cfg.disabledModules = {}
+    end
+    if not cfg.gearList260Migrated then
+        cfg.disabledModules.Equipment = nil
+        cfg.gearList260Migrated = true
+        cfg.gearList260NoticePending = hadSavedConfig or nil
     end
     cfg.disabledModules.Config = nil
     cfg.disabledModules.Appearance = nil
@@ -813,7 +835,7 @@ function ex:Display(state)
     state = (state == nil and true or state)
     if not state then
         HideUIPanel(self)
-    elseif cfg.makeMovable then
+    elseif cfg.makeMovable or self.optionsStrata then
         self:Show()
     else
         ShowUIPanel(self)
@@ -1243,9 +1265,10 @@ end
 
 -- Hide the item tooltip and comparison tooltip.
 function ex.ItemButton_OnLeave(self)
+    if ex.tooltipSlot ~= self then return end
     ex.tooltipSlot = nil
     ResetCursor()
-    gtt:Hide()
+    if gtt:GetOwner() == self then gtt:Hide() end
 end
 
 -- Prefer a live equipment tooltip so the client can show the inspected unit's set counts.
@@ -1254,10 +1277,12 @@ function ex:SetGearItemTooltip(tooltip, slot, link)
         and (Compat.IsTrue(Compat.Try(UnitIsUnit, self.unit, "player"))
             or Compat.Safe(Compat.Try(InCombatLockdown)) == false)
         and Compat.IsTrue(Compat.Try(tooltip.SetInventoryItem, tooltip, self.unit, slot)) then
+        tooltip:Show()
         return true
     end
     if link then
         tooltip:SetHyperlink(link)
+        tooltip:Show()
         return true
     end
     return false
@@ -1276,6 +1301,7 @@ function ex.ItemButton_OnEnter(self, motion)
     -- Use the configured tooltip anchor.
     ex.tooltipSlot = self
     gtt:SetOwner(self, "ANCHOR_NONE")
+    gtt:ClearAllPoints()
     if cfg.tooltipSmartAnchor then
         gtt:SetPoint("TOPLEFT", ex, "TOPRIGHT", -34, -12)
     else

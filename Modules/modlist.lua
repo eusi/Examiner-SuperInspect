@@ -173,7 +173,7 @@ function mod:OnButtonClick(frame, button)
         if module and module:IsEnabled() and module.MenuInit and module.MenuSelect then
             frame.initFunc = module.MenuInit
             frame.selectValueFunc = module.MenuSelect
-            AzDropDown:ToggleMenu(frame, "TOPLEFT", "BOTTOMLEFT")
+            AzDropDown:ToggleMenu(frame, "TOPLEFT", "BOTTOMLEFT", module.menuAppearance)
         end
     end
 end

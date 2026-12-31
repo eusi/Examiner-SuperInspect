@@ -9,7 +9,7 @@
 
 -- create new library
 local LIB_NAME = "LibFroznFunctions-1.0";
-local LIB_MINOR = 73; -- bump on changes
+local LIB_MINOR = 74; -- bump on changes
 
 if (not LibStub) then
 	error(LIB_NAME .. " requires LibStub.");
@@ -5254,7 +5254,7 @@ end
 
 -- inspect data available
 function frameForDelayedInspection:InspectDataAvailable(unitID, unitCacheRecord)
-	if (not unitID) then
+	if (not unitID) or (LibFroznFunctions:IsSecretValue(unitID)) then -- unit id can be a secret value, e.g. in instances or battlegrounds
 		frameForDelayedInspection:FinishInspect(unitCacheRecord, true);
 		return;
 	end
@@ -5736,6 +5736,11 @@ end
 --         returns "LFF_TALENTS.none" if no talents have been found.
 --         returns nil if unit id is missing or not a player
 function LibFroznFunctions:GetTalents(unitID)
+	-- unit id missing or secret value
+	if (not unitID) or (self:IsSecretValue(unitID)) then
+		return nil;
+	end
+	
 	-- check if talents are available
 	local isSelf = UnitIsUnit(unitID, "player");
 	local areTalentsAvailable = self:AreTalentsAvailable(unitID, isSelf);

@@ -2,7 +2,14 @@
 
 Changes to sAks/eusi's Examiner (SuperInspect) fork, newest first.
 
-Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
+Development lineage: **Aezay's original Examiner → taxidriveer's Classic fork (2019) → sAks/eusi's SoD fork (2024), later expanded across WoW clients with major UI overhauls**. sAks/eusi occasionally helped before taking over in 2024. The entries below trace the additions in this fork back to its predecessors.
+
+## [2.6.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.6.0) - 2026-12-31
+
+- **NEW:** Cached Players options menu with new filter menu.
+- **NEW:** Examiner page in WoW’s AddOns options.
+- **TWEAK:** Gear List enabled by default.
+- **FIX:** Item tooltips disappearing when quickly switching equipment slots.
 
 ## [2.5.0](https://github.com/eusi/Examiner-SuperInspect/releases/tag/v2.5.0) - 2026-12-27
 

@@ -135,6 +135,7 @@ end
 function DropDownMenuMixin:UpdateItems()
 	local parent = self.parent;
 	local maxItems = self:GetMaxShownItems();
+	local padding = self.menuPadding;
 
 	-- Query updated items from the parent's "initFunc"
 	self:QueryItems(parent);
@@ -156,16 +157,18 @@ function DropDownMenuMixin:UpdateItems()
 	end
 
 	-- Adjust anchor point based on scrollbar being visible or not
+	self.items[1]:ClearAllPoints();
+	self.items[1]:SetPoint("TOPLEFT",20,-padding);
 	if (#self.list > maxItems) then
 		maxItemWidth = (maxItemWidth + 12);
-		self.items[1]:SetPoint("TOPRIGHT",-28,-8);
+		self.items[1]:SetPoint("TOPRIGHT",-28,-padding);
 	else
-		self.items[1]:SetPoint("TOPRIGHT",-16,-8);
+		self.items[1]:SetPoint("TOPRIGHT",-16,-padding);
 	end
 
 	-- Set width/height
 	self:SetWidth(maxItemWidth);
-	self:SetHeight(min(#self.list,maxItems) * MENU_ITEM_HEIGHT + 16);
+	self:SetHeight(min(#self.list,maxItems) * MENU_ITEM_HEIGHT + padding * 2);
 
 	-- Anchor scrollbar bottom to the last item
 	local lastItem = self.items[min(#self.items,maxItems)];
@@ -173,13 +176,14 @@ function DropDownMenuMixin:UpdateItems()
 end
 
 -- Initializes the menu to show for the given parent
-function DropDownMenuMixin:Initialize(parent,point,parentPoint)
+function DropDownMenuMixin:Initialize(parent,point,parentPoint,appearance)
 	if (not parent) then
 		return;
 	end
 
 	-- Set DropDown Parent
 	self.parent = parent;
+	self.menuPadding = appearance and appearance.padding or 8;
 	self:SetParent(parent.menuRoot or parent);
 
 	-- Anchor to Parent
@@ -201,7 +205,7 @@ function DropDownMenuMixin:Initialize(parent,point,parentPoint)
 		self:ApplyBackdrop(AzDropDown.backdrop);
 	end
 
-	local fill=parent.menuFillColor;
+	local fill=appearance and appearance.fillColor or parent.menuFillColor;
 	if type(fill)=="table" then
 		self.backgroundFill:SetColorTexture(unpack(fill));
 		self.backgroundFill:Show();
@@ -407,7 +411,7 @@ end
 
 -- Toggles menu visibility for the given parent
 -- Menu hides, if already showing for given parent, otherwise it shows for the new parent
-function AzDropDown:ToggleMenu(parent,point,parentPoint)
+function AzDropDown:ToggleMenu(parent,point,parentPoint,appearance)
 	if (not parent) then
 		return;
 	end
@@ -418,7 +422,7 @@ function AzDropDown:ToggleMenu(parent,point,parentPoint)
 	if (menu:IsShown()) and (menu.parent == parent) then
 		menu:Hide();
 	else
-		menu:Initialize(parent,point,parentPoint);
+		menu:Initialize(parent,point,parentPoint,appearance);
 		menu:Show();
 	end
 end

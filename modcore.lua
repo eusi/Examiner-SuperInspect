@@ -177,6 +177,7 @@ function ex:SetModuleEnabled(token, enabled)
         return true
     end
     self.cfg.disabledModules[token] = not enabled
+    if token == "Equipment" and not enabled then self.cfg.gearList260NoticePending = nil end
     AzDropDown:HideMenu()
     if module.OnToggle then
         module:OnToggle(enabled)
@@ -295,9 +296,9 @@ local function Buttons_OnClick(self, button, down)
                 self.initFunc = module.MenuInit
                 self.selectValueFunc = module.MenuSelect
                 if self.navigationIconMode then
-                    AzDropDown:ToggleMenu(self, "TOPRIGHT", "TOPLEFT")
+                    AzDropDown:ToggleMenu(self, "TOPRIGHT", "TOPLEFT", module.menuAppearance)
                 else
-                    AzDropDown:ToggleMenu(self, "TOPLEFT", "BOTTOMLEFT")
+                    AzDropDown:ToggleMenu(self, "TOPLEFT", "BOTTOMLEFT", module.menuAppearance)
                 end
             end
         end
@@ -324,10 +325,6 @@ local function Buttons_OnEnter(self, motion)
     if module.help then
         -- Size navigation help to its longest line while preserving explicit shortcut breaks.
         gtt:AddLine(module.help, 1, 1, 1, false)
-    end
-    local active = ex.modules[ex.cfg.activePage]
-    if module.token == "More" and active and active.token == "Cache" then
-        gtt:AddLine(ExaminerNS.L["Right-click: filter, sort, or delete saved players."], 1, 1, 1, false)
     end
     gtt:Show()
 end

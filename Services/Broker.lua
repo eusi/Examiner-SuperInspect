@@ -1,7 +1,7 @@
 --------------------------------------------------------------------------------------------------------
 --
 -- Services/Broker.lua
--- Offers inspection and Settings shortcuts to broker displays and the minimap.
+-- Offers inspection and Settings shortcuts through WoW options and addon launchers.
 --
 ----------------------
 
@@ -13,13 +13,85 @@ local B = {icon = texturePath .. "16.tga", minimapIcon = texturePath .. "32.tga"
     fallbackIcon = texturePath .. "24.tga"}
 ns.Broker = B
 
--- Open Settings without toggling an already selected Settings page off.
-local function OpenSettings()
+-- Open a preferences page without toggling it off when already selected.
+local function OpenPreferences(token)
     if not ex.info.name then ex:DoInspect("player") end
-    local config = ex:GetModuleFromToken("Config")
-    if config and ex.cfg.activePage ~= config.index then ex:ShowModulePage(config.index) end
+    local page = ex:GetModuleFromToken(token)
+    if page and ex.cfg.activePage ~= page.index then ex:ShowModulePage(page.index) end
     ex:Display(true)
 end
+
+-- Register a launch page in WoW's AddOns settings.
+local function RegisterOptions()
+    if not Settings or not Settings.RegisterCanvasLayoutCategory or not Settings.RegisterAddOnCategory then return end
+
+    local panel = CreateFrame("Frame")
+    panel:Hide()
+    local function RestoreLayer()
+        if not ex.optionsStrata then return end
+        ex:SetFrameStrata(ex.optionsStrata)
+        ex.optionsStrata = nil
+    end
+    SettingsPanel:HookScript("OnHide", RestoreLayer)
+    ex:HookScript("OnHide", RestoreLayer)
+    local function OpenOverOptions(action)
+        return function()
+            ex.optionsStrata = ex.optionsStrata or ex:GetFrameStrata()
+            ex:SetFrameStrata("DIALOG")
+            action()
+            if not ex:IsShown() then RestoreLayer() end
+        end
+    end
+    local icon = panel:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(28, 28)
+    icon:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, -20)
+    icon:SetTexture(B.minimapIcon)
+
+    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
+    title:SetPoint("LEFT", icon, "RIGHT", 8, 0)
+    title:SetText("Examiner")
+
+    local previous = icon
+    local function AddLine(text, gap, font)
+        local line = panel:CreateFontString(nil, "ARTWORK", font or "GameFontHighlight")
+        line:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -gap)
+        line:SetPoint("RIGHT", panel, "RIGHT", -20, 0)
+        line:SetJustifyH("LEFT")
+        line:SetWordWrap(true)
+        line:SetText(text)
+        previous = line
+    end
+    local function AddButton(label, action)
+        local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        button:SetSize(200, 24)
+        button:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -8)
+        button:SetText(label)
+        button:SetScript("OnClick", action)
+        previous = button
+    end
+    local metadata = ns.Compat.GetAddOnMetadata
+    AddLine(ns.L["With Examiner, you can inspect other players' gear, stats, item level/GearScore, talents, PvP details, achievements, guild information, professions, glyphs and runes in one convenient window."], 8)
+    AddLine("Examiner: " .. (metadata(ns.addonName, "Version") or ""), 12)
+    AddLine("WoW: " .. GetBuildInfo(), 3)
+    AddButton(ns.L["Settings"], OpenOverOptions(function() OpenPreferences("Config") end))
+    AddButton(ns.L["Appearance"], OpenOverOptions(function() OpenPreferences("Appearance") end))
+    AddButton(ns.L["Open Examiner"], OpenOverOptions(function()
+        ex:DoInspect(ns.Compat.IsTrue(UnitExists("target")) and "target" or "player")
+    end))
+    AddLine(ns.L["Commands"], 16, "GameFontNormal")
+    AddLine("/ex, /examiner — " .. ns.L["List available commands."], 5)
+    AddLine("/ins [unit] — " .. ns.L["Inspect a player. Defaults to your target or yourself."], 5)
+    AddLine(SETTINGS_KEYBINDINGS_LABEL, 16, "GameFontNormal")
+    AddLine(table.concat({BINDING_NAME_EXAMINER_TARGET, BINDING_NAME_EXAMINER_SELF,
+        BINDING_NAME_EXAMINER_MOUSEOVER, BINDING_NAME_EXAMINER_OPEN}, " · "), 5)
+    AddButton(SETTINGS_KEYBINDINGS_LABEL, function()
+        Settings.OpenToCategory(Settings.KEYBINDINGS_CATEGORY_ID)
+    end)
+    local category = Settings.RegisterCanvasLayoutCategory(panel, "Examiner")
+    Settings.RegisterAddOnCategory(category)
+end
+
+RegisterOptions()
 
 -- Share the same explicit shortcut with the optional minimap button.
 function B.OnClick(_, button)
@@ -29,7 +101,7 @@ function B.OnClick(_, button)
         else ex:DoInspect(ns.Compat.IsTrue(UnitExists("target")) and "target" or "player") end
     elseif button == "RightButton" then
         AzDropDown:HideMenu()
-        OpenSettings()
+        OpenPreferences("Config")
     end
 end
 

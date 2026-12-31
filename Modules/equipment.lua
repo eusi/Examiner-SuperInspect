@@ -9,7 +9,6 @@ local _, ns = ...
 if ns.blocked then return end
 local ex, C, L = ns.ex, ns.Compat, ns.L
 local mod = ex:CreateModule("Equipment", L["Gear List"])
-mod.defaultDisabled = true
 mod.buttonLabel = L["List"]
 mod.help = L["Shows equipped items, item levels and available enhancements."]
 mod.toggleHelp = L["Enable/disable the Gear List module, which shows equipped items, item levels and available enhancements."]

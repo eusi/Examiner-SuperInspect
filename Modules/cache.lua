@@ -27,13 +27,16 @@ mod:CreatePage(false, ExaminerNS.L["Cached Players"])
 
 -- VARIABLES
 
-local cacheSortMethods = { "none", "name", "realm", "level", "guild", "race", "class", "time" }
+local cacheSortMethods = { "name", "time", "realm", "level", "guild", "class" }
 local NUM_BUTTONS = 10
 local BUTTON_HEIGHT = (240 / NUM_BUTTONS)
 local activeCacheList = {}
 local buttons = {}
 local UpdateShownItems
-mod.nameSearch = ""
+local ToggleSearch
+local searchLabels = { name = "Search by name", guild = "Search by guild" }
+mod.searchText = ""
+mod.menuAppearance = {fillColor={0, 0, 0, 1}, padding=13}
 
 -- EXPOSE THESE TABLES
 
@@ -72,10 +75,21 @@ local RACE_COORD = {
 }
 
 -- Save the entered filter and rebuild the cached-player list.
-local CacheFilterOkayFunc = function(text)
-    cfg.cacheFilter = text
+local function SetLevelFilter(text)
+    local low, high = text:match("^%s*(%d+)%s*%-%s*(%d+)%s*$")
+    low, high = tonumber(low or text:match("^%s*(%d+)%s*$")), tonumber(high)
+    if low and low > 0 then
+        cfg.cacheLevelMin, cfg.cacheLevelMax = math.min(low, high or low), math.max(low, high or low)
+    elseif text:match("^%s*$") then
+        cfg.cacheLevelMin, cfg.cacheLevelMax = nil, nil
+    end
     mod:BuildCacheList()
-    ex:SendModuleEvent("OnConfigChanged", "cacheFilter", text)
+end
+
+local function ClearFilters()
+    cfg.cacheFilter, cfg.cacheShowAlts = "", false
+    cfg.cacheClass, cfg.cacheLevelMin, cfg.cacheLevelMax = nil, nil, nil
+    ToggleSearch(false)
 end
 
 -- Refresh this view when its controls become visible.
@@ -115,7 +129,11 @@ function mod:OnInitialize()
     self:UpdateSearchArt()
     -- DEFAULTS
 
-    cfg.cacheSort = cfg.cacheSort or "class"
+    local validSort
+    for _, method in ipairs(cacheSortMethods) do
+        if cfg.cacheSort == method then validSort = true; break end
+    end
+    if not validSort then cfg.cacheSort = "name" end
     cfg.cacheFilter = type(cfg.cacheFilter) == "string" and cfg.cacheFilter or ""
 end
 
@@ -124,13 +142,11 @@ function mod:OnButtonClick(frame, button)
 
     if button == "LeftButton" then
         if IsShiftKeyDown() then
-            AzDialog:Show(ExaminerNS.L["Enter new cache filter..."], cfg.cacheFilter, CacheFilterOkayFunc)
+            ToggleSearch(true, "name")
         end
 
     elseif IsShiftKeyDown() then
-        cfg.cacheFilter = ""
-        cfg.cacheShowAlts = false
-        self:BuildCacheList()
+        ClearFilters()
     end
 end
 
@@ -157,37 +173,24 @@ local function GetTableEntries(t)
     return count
 end
 
--- Find an entry in the active cache list.
-local function IndexOf(t, value)
-    for index, v in ipairs(t) do
-        if v == value then
-            return index
-        end
-    end
-end
-
 -- Delete every saved player after confirmation.
 local function DeleteAllCache()
     wipe(cache)
     mod:BuildCacheList()
 end
 
--- Delete only players included by the current filter.
-local function DeleteShownCache()
-    for index, entryName in ipairs(activeCacheList) do
-        cache[entryName] = nil
+-- Freeze the selection while confirmation is open, including during background updates.
+local function ConfirmFilteredDeletion(shown)
+    local visible, selected = {}, {}
+    for _, key in ipairs(activeCacheList) do visible[key] = true end
+    for key in pairs(cache) do
+        if (visible[key] == true) == shown then selected[#selected + 1] = key end
     end
-    mod:BuildCacheList()
-end
-
--- Delete only players excluded by the current filter.
-local function DeleteHiddenCache()
-    for entryName in next, cache do
-        if not IndexOf(activeCacheList, entryName) then
-            cache[entryName] = nil
-        end
-    end
-    mod:BuildCacheList()
+    local prompt = shown and "Delete %d shown entries?" or "Delete %d hidden entries?"
+    AzDialog:Show(ExaminerNS.F(prompt, #selected), nil, function()
+        for _, key in ipairs(selected) do cache[key] = nil end
+        mod:BuildCacheList()
+    end)
 end
 
 
@@ -196,22 +199,40 @@ end
 --------------------------------------------------------------------------------------------------------
 
 -- Build the cached-player context menu.
-function mod.MenuInit(parent, list)
+local function OptionsMenuInit(parent, list)
     if mod:IsShown() then
         mod:BuildCacheList()
     end
-    -- FILTER
-
     local tbl = list[#list + 1]
+    tbl.text = ExaminerNS.L["Search"]
+    tbl.header = 1
+    for _, field in ipairs({ "name", "guild" }) do
+        tbl = list[#list + 1]
+        tbl.text = ExaminerNS.L[searchLabels[field]]
+        tbl.searchField = field
+        tbl.checked = mod.searchField == field and mod.searchText:find("%S") ~= nil
+    end
+    tbl = list[#list + 1]
+    tbl.header = 1
+    tbl = list[#list + 1]
     tbl.text = ExaminerNS.L["Filter"]
     tbl.header = 1
     tbl = list[#list + 1]
-    tbl.text = ExaminerNS.L["Set Filter..."]
-    tbl.value = 1
+    local className = (LOCALIZED_CLASS_NAMES_MALE or {})[cfg.cacheClass]
+    tbl.text = ExaminerNS.L["Class"] .. (className and (": " .. className) or "…")
+    tbl.value = 11
+    tbl.checked = cfg.cacheClass ~= nil
+    tbl = list[#list + 1]
+    tbl.text = ExaminerNS.L["Level range"] .. (cfg.cacheLevelMin and (": " .. cfg.cacheLevelMin .. "–" .. cfg.cacheLevelMax) or "…")
+    tbl.value = 12
+    tbl.checked = cfg.cacheLevelMin ~= nil
     tbl = list[#list + 1]
     tbl.text = ExaminerNS.L["Show Alts"]
     tbl.value = 10
     tbl.checked = cfg.cacheShowAlts
+    tbl = list[#list + 1]
+    tbl.text = ExaminerNS.L["Clear filters"]
+    tbl.value = 13
     -- SORT
 
     tbl = list[#list + 1]
@@ -219,9 +240,9 @@ function mod.MenuInit(parent, list)
     tbl = list[#list + 1]
     tbl.text = ExaminerNS.L["Sort Method"]
     tbl.header = 1
-    for index, method in ipairs(cacheSortMethods) do
+    for _, method in ipairs(cacheSortMethods) do
         local tbl = list[#list + 1]
-        tbl.text = ExaminerNS.L[method]
+        tbl.text = ExaminerNS.L[method == "time" and "Last saved" or method]
         tbl.value = method
         tbl.checked = (cfg.cacheSort == method)
     end
@@ -245,36 +266,60 @@ function mod.MenuInit(parent, list)
     end
 end
 
+local function ClassMenu(parent, list)
+    local item = list[1]
+    item.text, item.value = ExaminerNS.L["All classes"], false
+    item.checked = not cfg.cacheClass
+    local tokens = {}
+    for token in pairs(LOCALIZED_CLASS_NAMES_MALE or {}) do tokens[#tokens + 1] = token end
+    table.sort(tokens, function(a, b) return LOCALIZED_CLASS_NAMES_MALE[a] < LOCALIZED_CLASS_NAMES_MALE[b] end)
+    for _, token in ipairs(tokens) do
+        item = list[#list + 1]
+        item.text, item.value = LOCALIZED_CLASS_NAMES_MALE[token], token
+        item.checked = cfg.cacheClass == token
+    end
+end
+
+local function SelectClass(_, entry)
+    cfg.cacheClass = entry.value or nil
+    mod:BuildCacheList()
+end
+
 -- Apply the selected cached-player menu action.
-function mod.MenuSelect(parent, entry)
+local function OptionsMenuSelect(parent, entry)
+    if entry.searchField then
+        ToggleSearch(not mod.searchBox:IsShown() or mod.searchField ~= entry.searchField, entry.searchField)
+        return
+    end
     -- SORT
 
     if type(entry.value) == "string" then
         cfg.cacheSort = entry.value
     -- CACHE FILTER
 
-    elseif entry.value == 1 then
-        AzDialog:Show(ExaminerNS.L["Enter new cache filter..."], cfg.cacheFilter, CacheFilterOkayFunc)
+    elseif entry.value == 11 then
+        C_Timer.After(0, function()
+            if not mod:IsShown() then return end
+            local anchor = mod.classMenuAnchor
+            AzDropDown:ToggleMenu(anchor, "TOPLEFT", "BOTTOMLEFT", mod.menuAppearance)
+        end)
+    elseif entry.value == 12 then
+        local current = cfg.cacheLevelMin and (cfg.cacheLevelMin .. "-" .. cfg.cacheLevelMax) or ""
+        AzDialog:Show(ExaminerNS.L["Level or range (e.g. 50-60)\nLeave blank for all levels."], current, SetLevelFilter)
+    elseif entry.value == 13 then
+        ClearFilters()
     elseif entry.value == 10 then
         cfg.cacheShowAlts = not cfg.cacheShowAlts
     -- DELETE CACHE
 
     elseif entry.value == 2 then
         AzDialog:Show(ExaminerNS.F("Delete %d cached entries?", GetTableEntries(cache)), nil, DeleteAllCache)
-    elseif entry.value == 3 then
-        AzDialog:Show(ExaminerNS.F("Delete %d shown entries?", #activeCacheList), nil, DeleteShownCache)
-    elseif entry.value == 4 then
-        AzDialog:Show(
-            ExaminerNS.F("Delete %d hidden entries?", GetTableEntries(cache) - #activeCacheList),
-            nil,
-            DeleteHiddenCache
-        )
+    elseif entry.value == 3 or entry.value == 4 then
+        ConfirmFilteredDeletion(entry.value == 3)
     end
     -- REBUILD CACHE LIST
 
-    if entry.value ~= 1 then
-        mod:BuildCacheList()
-    end
+    mod:BuildCacheList()
 end
 
 
@@ -350,7 +395,9 @@ local function CacheListSortFunc(a, b)
     local aValue = cache[a][cfg.cacheSort]
     local bValue = cache[b][cfg.cacheSort]
     if aValue == bValue then
-        return cache[a].name < cache[b].name
+        local aName, bName = cache[a].name, cache[b].name
+        if aName == bName then return a < b end
+        return aName < bName
     elseif not aValue or not bValue then
         return aValue and true
     elseif type(aValue) ~= type(bValue) then
@@ -379,10 +426,9 @@ UpdateShownItems = function(self)
             button.entryName = entryName
             button.selection:SetShown(entryName == mod.selectedEntry)
             button.name:SetFormattedText(
-                "|cffffffff%s|r %s%s",
+                "|cffffffff%s|r %s",
                 (entry.level ~= -1 and entry.level or "??"),
-                entry.name,
-                entry.realm and "|cffffff00*" or ""
+                entry.name
             )
             button.name:SetTextColor(color.r, color.g, color.b)
 
@@ -477,25 +523,27 @@ function mod:BuildCacheList()
     -- CREATE DISPLAY TABLE
 
     wipe(activeCacheList)
-    local search = self.nameSearch:match("^%s*(.-)%s*$"):lower()
+    local search = self.searchText:match("^%s*(.-)%s*$"):lower()
+    local searchField = self.searchField or "name"
     for entryName, entry in next, cache do
-        local name = C.IsTable(entry) and C.Text(entry.name, "") or ""
-        local matchesSearch = search == "" or name:lower():find(search, 1, true)
-            or entryName:lower():find(search, 1, true)
-        if matchesSearch and (notFiltered or IncludeFilteredEntry(entry, filter, lvlMin, lvlHyphen, lvlMax)) then
+        local candidate = C.IsTable(entry) and C.Text(entry[searchField], "") or ""
+        local matchesSearch = search == "" or candidate:lower():find(search, 1, true)
+        local level = C.IsTable(entry) and C.Number(entry.level)
+        local matchesLevel = not cfg.cacheLevelMin or level and level >= cfg.cacheLevelMin and level <= cfg.cacheLevelMax
+        local matchesClass = not cfg.cacheClass or C.IsTable(entry) and entry.classFixed == cfg.cacheClass
+        if ExaminerNS.Cache.Valid(entry) and matchesSearch and matchesLevel and matchesClass
+            and (notFiltered or IncludeFilteredEntry(entry, filter, lvlMin, lvlHyphen, lvlMax)) then
             activeCacheList[#activeCacheList + 1] = entryName
         end
     end
     -- SORT
 
-    if cfg.cacheSort ~= "none" then
-        sort(activeCacheList, CacheListSortFunc)
-    end
+    sort(activeCacheList, CacheListSortFunc)
 
     self.page.header:SetFormattedText(
         ExaminerNS.L["Cached Players (%d)%s"],
         #activeCacheList,
-        (notFiltered and search == "" and "" or " |cffffff00*")
+        (notFiltered and not cfg.cacheClass and not cfg.cacheLevelMin and search == "" and "" or " |cffffff00*")
     )
     -- Keep translated titles beside the search icon within the page bounds.
     local header = self.page.header
@@ -515,12 +563,23 @@ end
 local searchButton = CreateFrame("Button", nil, mod.page)
 mod.searchButton = searchButton
 searchButton:SetSize(20, 20)
-local searchIcon = searchButton:CreateTexture(nil, "ARTWORK")
+local searchIcon = CreateFrame("Frame", nil, searchButton)
 local searchCircle = searchButton:CreateTexture(nil, "BACKGROUND")
 searchCircle:SetAllPoints(searchButton)
 searchCircle:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Textures\\SearchCircle")
 searchCircle:SetTexCoord(0, 48 / 64, 0, 48 / 64)
 mod.searchIcon, mod.searchCircle = searchIcon, searchCircle
+mod.classMenuAnchor = CreateFrame("Frame", nil, searchButton)
+mod.classMenuAnchor:SetAllPoints(searchButton)
+mod.classMenuAnchor.initFunc, mod.classMenuAnchor.selectValueFunc = ClassMenu, SelectClass
+searchButton.initFunc, searchButton.selectValueFunc = OptionsMenuInit, OptionsMenuSelect
+-- A small funnel stays legible at the header's icon size.
+for index, width in ipairs({12, 10, 8, 6, 4, 3, 3, 3}) do
+    local strip = searchIcon:CreateTexture(nil, "ARTWORK")
+    strip:SetColorTexture(0.9, 0.9, 0.9, 1)
+    strip:SetSize(width, 1)
+    strip:SetPoint("CENTER", searchIcon, "CENTER", 0, 4.5 - index)
+end
 
 -- Keep the selected circled search motif consistent across window styles.
 function mod:UpdateSearchArt()
@@ -530,8 +589,6 @@ function mod:UpdateSearchArt()
     searchIcon:ClearAllPoints()
     searchIcon:SetPoint("CENTER", searchButton, "CENTER", 0, 0)
     searchIcon:SetSize(10.8, 10.8)
-    searchIcon:SetTexture("Interface\\AddOns\\" .. addonName .. "\\Textures\\SearchMagnifier")
-    searchIcon:SetTexCoord(0, 21 / 32, 0, 22 / 32)
 end
 
 -- Refresh immediately when switching the window style without a reload.
@@ -544,48 +601,69 @@ local searchBox = CreateFrame("EditBox", nil, mod.page, "InputBoxTemplate")
 mod.searchBox = searchBox
 -- The native input border extends 5 px left; leave 12 px clear of the circle.
 searchBox:SetPoint("TOPLEFT", 48, -10)
-searchBox:SetPoint("TOPRIGHT", -10, -10)
+searchBox:SetPoint("TOPRIGHT", -32, -10)
 searchBox:SetHeight(22)
 searchBox:SetAutoFocus(false)
 searchBox:SetFontObject("ChatFontNormal")
 searchBox:SetMaxLetters(80)
 ExaminerNS.Fonts.Apply(searchBox)
+local searchHint = ExaminerNS.Fonts.Create(searchBox, nil, "ARTWORK", "GameFontDisableSmall")
+searchHint:SetPoint("LEFT", 5, 0)
+searchHint:SetPoint("RIGHT", -5, 0)
+searchHint:SetJustifyH("LEFT")
+searchHint:SetMaxLines(1)
 searchBox:Hide()
+local searchClose = CreateFrame("Button", nil, mod.page, "UIPanelCloseButton")
+mod.searchClose = searchClose
+searchClose:SetSize(20, 20)
+searchClose:SetPoint("LEFT", searchBox, "RIGHT", 2, 0)
+searchClose:SetScript("OnClick", function() ToggleSearch(false) end)
+searchClose:Hide()
 mod.page.header:ClearAllPoints()
 mod.page.header:SetPoint("TOPLEFT", 34, -14)
 mod.page.header:SetPoint("TOPRIGHT", -8, -14)
 mod.page.header:SetMaxLines(1)
 
--- Toggle the title overlay; closing clears this transient name search only.
-local function ToggleSearch(show)
+-- Switch fields in the same input without carrying the previous field's query.
+ToggleSearch = function(show, field)
+    if not show or field ~= mod.searchField then
+        mod.searchField = show and field or nil
+        mod.searchText = ""
+        searchBox:SetText("")
+        if cfg then mod:BuildCacheList() end
+    end
     searchBox:SetShown(show)
+    searchClose:SetShown(show)
     mod.page.header:SetShown(not show)
     if show then
+        searchHint:SetText(ExaminerNS.L[searchLabels[field]])
+        searchHint:SetShown(mod.searchText == "")
         searchBox:SetFocus()
     else
         searchBox:ClearFocus()
-        searchBox:SetText("")
-        mod.nameSearch = ""
-        if cfg then mod:BuildCacheList() end
     end
 end
-searchButton:SetScript("OnClick", function() ToggleSearch(not searchBox:IsShown()) end)
+searchButton:SetScript("OnClick", function(self)
+    AzDropDown:ToggleMenu(self, "TOPLEFT", "BOTTOMLEFT", mod.menuAppearance)
+end)
 searchButton:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine(ExaminerNS.L["Search cached players"], 1, 0.82, 0)
-    GameTooltip:AddLine(ExaminerNS.L["Search by name"], 1, 1, 1, true)
+    GameTooltip:AddLine(ExaminerNS.L["Cached Players options"], 1, 0.82, 0)
     GameTooltip:Show()
 end)
 searchButton:SetScript("OnLeave", ex.HideGTT)
 searchBox:SetScript("OnTextChanged", function(self)
-    mod.nameSearch = self:GetText() or ""
+    mod.searchText = self:GetText() or ""
+    searchHint:SetShown(mod.searchText == "")
     if cfg then
         FauxScrollFrame_OnVerticalScroll(mod.scroll, 0, BUTTON_HEIGHT, function() end)
         mod:BuildCacheList()
     end
 end)
 searchBox:SetScript("OnEscapePressed", function() ToggleSearch(false) end)
-searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+searchBox:SetScript("OnEnterPressed", function(self)
+    if mod.searchText:find("%S") then self:ClearFocus() else ToggleSearch(false) end
+end)
 mod.page:HookScript("OnHide", function() searchBox:ClearFocus() end)
 
 

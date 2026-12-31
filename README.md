@@ -66,16 +66,16 @@ Features depend on the client and available inspect data.
 ## Controls
 
 - **Gear comparison:** Shift-left-click **Stats** to mark a reference, Shift-right-click to clear it.
-- **Cache search:** In **More > Cached Players**, click the search icon to filter by name.
-- **Cache filters:** In **More > Cached Players**, right-click **More** and choose **Set Filter...**. Examples: `1-79`, `class:deathknight`, `class:hunter guild:awesome`.
+- **Cache search and filters:** In **More > Cached Players**, use the filter icon to search by player or guild name and combine the search with class, level and alt filters. Click **X** or press **Esc** to close the search bar. Use **Clear filters** to show everyone again.
 - **Model:** Left-drag to rotate, right-drag to move, scroll to zoom. Ctrl-left-click changes the background, Ctrl-right-click toggles it.
-- **Gear List:** It is disabled by default. Enable it under **More > Modules**.
+- **Gear List:** Turn it off under **More > Modules**.
 - **Style / menu:** Choose these independently under **More > Appearance**.
 - **Talent trees:** Switch views with the button in **Talents**. Set the default under **More > Appearance > Talent view**. Mists Classic uses talent and glyph rows.
 - **Player actions and Armory:** Toggle independently under **More > Modules**.
 - **Titan Panel / Bazooka:** Enable Examiner in your bar.
 - **Minimap:** Enable under **More > Appearance**, drag to move.
 - **Launcher (bar, minimap or addon list):** Left-click to inspect your target (or yourself), click again to close. Right-click for Settings.
+- **WoW Options > AddOns > Examiner:** Open Examiner, Settings, or Appearance, or jump to WoW’s key bindings.
 
 ## Commands
 
