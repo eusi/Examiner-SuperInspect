@@ -12,8 +12,8 @@ Examiner Enhanced builds on Aezay's Examiner, extensively enhanced by sAks since
 - **New Features:** Professions, Player Actions, Achievements, Role Indicators, SoD Runes and Glyphs.
 - **Gear & Stats:** GearScore, improved stats and a new gear list.
 - **Talents & PvP:** Improved talent views and improved PvP information.
-- **Player Cache:** Search, filtering and sorting.
-- **Integrations to Inspect:** Minimap, Titan Panel, Bazooka and WoW's addon list.
+- **Player Cache:** Improved search, filters and combat handling
+- **Integrations to Inspect:** Minimap, Titan Panel, Bazooka, WoW's addon list and AddOns options.
 - **Further Improvements:** Gamepad support and faster & smoother inspections.
 
 [*Full Changelog*](https://github.com/eusi/Examiner-SuperInspect/blob/master/CHANGELOG.md)
@@ -22,7 +22,7 @@ Examiner Enhanced builds on Aezay's Examiner, extensively enhanced by sAks since
 
 We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterface) to keep Examiner up to date.
 
-- **Automatic:** Install via [CurseForge](https://www.curseforge.com/wow/addons/examiner-superinspect), [WoWInterface](https://www.wowinterface.com/downloads/fileinfo.php?id=26695#info), or [Wago](https://addons.wago.io/addons/examiner-superinspect-forever-retail-classic-sod).
+- **Automatic:** Install via [CurseForge](https://www.curseforge.com/wow/addons/examiner-superinspect), [WoWInterface](https://www.wowinterface.com/downloads/fileinfo.php?id=26695#info), or [Wago](https://addons.wago.io/addons/examiner-superinspect).
 - **Manual:** Download the ZIP from [GitHub Releases](https://github.com/eusi/Examiner-SuperInspect/releases) and extract the `Examiner` folder into your WoW client's `Interface/AddOns` folder. Then restart WoW.
 
 <br>
@@ -37,22 +37,22 @@ We recommend an addon manager such as CurseForge, Wago App, or Minion (WoWInterf
 - **Gear overview:** Equipped items, item levels, GearScore, and combined gear stats.
 - **3D model:** Rotate, move, and zoom - even NPCs and players from the opposite faction.
 - **Inspect keybindings:** Inspect mouseover, your target, and yourself.
-- **Combat-aware inspections:** Inspect players during combat when available. See a clear notice when data is missing, preview cached data, and get automatic retries after combat.
+- **Auto-inspect:** Follow target changes while Examiner is open.
 - **Talents:** Interactive trees and spell tooltips. Retail/Forever build exports and Wowhead links.
-- **PvP:** Honor, kills, ranks, rank progress, and rated records on Retail, TBC and Mists.
-- **Player cache:** Save inspections for later, with optional background caching for party members. Search, filter, and sort saved players.
+- **PvP:** Honor, kills, ranks, rank progress, and rated records.
+- **Player cache:** Search and sort saved players, combine filters and cache party members automatically, with combat awareness.
 - **Guilds:** Guild details and crests where available.
 - **Achievements:** Completion dates, points, and rewards (Retail/Mists).
 - **Professions:** Shows profession skill levels (Forever).
 - **Runes:** Equipped Season of Discovery runes (SoD).
 - **Glyphs:** Major and minor glyphs (Mists).
-- **Auto-inspect:** Follow target changes while Examiner is open.
 - **Modules:** Enable/disable modules and tabs.
 - **Player actions:** Add friends, invite players, open a whisper, or view WoW Armory profiles.
 - **Gear List:** A compact list of all items with item levels and an overall score.
 - **Gear comparison:** Stat differences between players or individual items.
 - **Settings:** Customize inspection, item-level, tooltip and caching options.
 - **Appearance:** Window size and position, multiple themes, LibSharedMedia fonts, and text or icon menus.
+- **Launchers:** Open Examiner from the minimap, Titan Panel, Bazooka, or WoW's addon list.
 - **11 translations:** enUS, deDE, frFR, esES, esMX, itIT, ptBR, koKR, ruRU, zhCN, zhTW.
 
 Features depend on the client and available inspect data.
@@ -60,22 +60,14 @@ Features depend on the client and available inspect data.
 ## Quick start
 
 - **Inspect** through the player's unit menu or via `/ins [unit]`.
+- Customize how Examiner looks under **More > Appearance**.
+- Only gear is **cached** by default. Enable optional caching and further settings under **More > Settings**.
 - Assign shortcuts under **Key Bindings > Examiner** if needed.
-- Only gear is **cached** by default. Enable optional caching under **More > Settings**.
 
 ## Controls
 
-- **Gear comparison:** Shift-left-click **Stats** to mark a reference, Shift-right-click to clear it.
-- **Cache search and filters:** In **More > Cached Players**, use the filter icon to search by player or guild name and combine the search with class, level and alt filters. Click **X** or press **Esc** to close the search bar. Use **Clear filters** to show everyone again.
-- **Model:** Left-drag to rotate, right-drag to move, scroll to zoom. Ctrl-left-click changes the background, Ctrl-right-click toggles it.
-- **Gear List:** Turn it off under **More > Modules**.
-- **Style / menu:** Choose these independently under **More > Appearance**.
-- **Talent trees:** Switch views with the button in **Talents**. Set the default under **More > Appearance > Talent view**. Mists Classic uses talent and glyph rows.
-- **Player actions and Armory:** Toggle independently under **More > Modules**.
-- **Titan Panel / Bazooka:** Enable Examiner in your bar.
-- **Minimap:** Enable under **More > Appearance**, drag to move.
-- **Launcher (bar, minimap or addon list):** Left-click to inspect your target (or yourself), click again to close. Right-click for Settings.
-- **WoW Options > AddOns > Examiner:** Open Examiner, Settings, or Appearance, or jump to WoW’s key bindings.
+- **3D model:** Right-drag to move the model. Ctrl-left-click it to change the background or Ctrl-right-click to show or hide it.
+- **Gear comparison:** Shift-left-click **Stats** to mark a reference. Shift-right-click to clear it.
 
 ## Commands
 
